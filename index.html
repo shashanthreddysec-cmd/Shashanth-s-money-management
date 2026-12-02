@@ -124,6 +124,8 @@ button,input,select,textarea{touch-action:manipulation}
 @keyframes trip-reveal{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @keyframes trip-bar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media(prefers-reduced-motion:reduce){#analytics.active .trip-spend-row,#analytics.active .trip-spend-track span{animation:none}}
+.tx-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tx-trip-badge{display:inline-block;max-width:100%;overflow-wrap:anywhere;padding:2px 8px;border:1px solid #4b4380;border-radius:999px;background:#262045;color:#d9d0ff;font-size:11px;font-weight:650}
 </style></head>
 <body>
 <div class="app">
@@ -742,7 +744,19 @@ function chart(){
   ).join(''));
 }
 
-function filteredTx(){
+function tripNamesByTransaction(){
+  const names = new Map();
+  for(const trip of data.trips || []){
+    for(const id of trip.transactions || []){
+      if(!names.has(id)) names.set(id, trip.name);
+    }
+  }
+  return names;
+}
+function tripBadge(name){
+  return name ? '<span class="tx-trip-badge">Trip · ' + esc(name) + '</span>' : '';
+}
+function filteredTx(tripNames = tripNamesByTransaction()){
   const q    = (document.getElementById('txSearch').value || '').trim().toLowerCase();
   const type = document.getElementById('txType').value || '';
   const from = parseDisplayDate(document.getElementById('txFrom').value);
@@ -750,7 +764,7 @@ function filteredTx(){
 
   return data.tx.filter(t => {
     if(q){
-      const hay = [t.title, t.notes, t.person, t.category, t.sourceName, t.sourceType, t.chargeCategory,
+      const hay = [t.title, t.notes, tripNames.get(t.id), t.person, t.category, t.sourceName, t.sourceType, t.chargeCategory,
         ...(t.peopleSplits ? t.peopleSplits.map(p => p.name) : [])]
         .filter(Boolean).join(' ').toLowerCase();
       if(!hay.includes(q)) return false;
@@ -781,7 +795,7 @@ function filteredTx(){
   }).sort(byDateDesc);
 }
 
-function txRowHTML(t){
+function txRowHTML(t, tripName){
   const isIn = (t.type === 'income' || t.type === 'repayment' || t.type === 'refund');
   const sign = t.type === 'transfer' ? '' : (isIn ? '+' : '−');
   const cls  = t.type === 'transfer' ? 'muted' : (isIn ? 'green-t' : 'red-t');
@@ -803,7 +817,7 @@ function txRowHTML(t){
   const acct = t.type === 'transfer' ? '—' : accountName(t.account);
   return '<tr data-act="view" data-id="' + esc(t.id) + '" title="View transaction details">' +
     '<td>' + esc(formatDate(t.date)) + '</td>' +
-    '<td><b>' + esc(t.title || txLabel(t)) + '</b><div class="small muted">' + esc(t.notes || '') + '</div></td>' +
+    '<td><div class="tx-name"><b>' + esc(t.title || txLabel(t)) + '</b>' + tripBadge(tripName) + '</div><div class="small muted">' + esc(t.notes || '') + '</div></td>' +
     '<td>' + esc(detail) + '</td>' +
     '<td>' + esc(acct) + '</td>' +
     '<td class="' + cls + '">' + sign + fmt(t.amount) + '</td>' +
@@ -929,8 +943,9 @@ function renderTxTable(){
     banner.style.display = 'none';
   }
 
-  const rows = filteredTx();
-  setHTML('txTable', rows.map(txRowHTML).join('') || '<tr><td colspan="6" class="empty">No matching transactions.</td></tr>');
+  const tripNames = tripNamesByTransaction();
+  const rows = filteredTx(tripNames);
+  setHTML('txTable', rows.map(t => txRowHTML(t, tripNames.get(t.id))).join('') || '<tr><td colspan="6" class="empty">No matching transactions.</td></tr>');
   renderTxStats();
 }
 
@@ -1072,6 +1087,7 @@ function receiptHTML(t){
     push('To', accountName(t.to));
   }
   push('Date', formatDate(t.date));
+  push('Trip', tripNamesByTransaction().get(t.id));
   push('Notes', t.notes);
 
   const canRefund = (t.type === 'expense');

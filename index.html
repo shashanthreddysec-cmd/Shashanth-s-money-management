@@ -110,6 +110,18 @@ button,input,select,textarea{touch-action:manipulation}
   .chartcol{padding-left:0;padding-right:0}
 }
 @keyframes sheetIn{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+
+.trip-spend-row{padding:14px 0;border-bottom:1px solid var(--line)}
+.trip-spend-row:last-child{border-bottom:0}
+.trip-spend-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.trip-spend-header .grow{overflow-wrap:anywhere}
+.trip-spend-track{margin-top:9px;height:8px;border-radius:999px;background:var(--line);overflow:hidden}
+.trip-spend-track span{display:block;height:100%;background:linear-gradient(90deg,var(--purple),var(--blue));border-radius:inherit;transform-origin:left}
+#analytics.active .trip-spend-row{animation:trip-reveal .24s ease-out both}
+#analytics.active .trip-spend-track span{animation:trip-bar .5s cubic-bezier(.2,.7,.3,1) both}
+@keyframes trip-reveal{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes trip-bar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){#analytics.active .trip-spend-row,#analytics.active .trip-spend-track span{animation:none}}
 </style></head>
 <body>
 <div class="app">
@@ -223,7 +235,7 @@ button,input,select,textarea{touch-action:manipulation}
 </form>
 <select id="trip-select" aria-label="Select a trip"></select>
 <div id="trip-details"></div></div></section>
-<section class="page" id="analytics"><div class="grid stats"><div class="card stat"><div class="label">Personal expenses</div><div class="amount red-t" id="anExpense">₹0</div></div><div class="card stat"><div class="label">Money lent</div><div class="amount" id="anLent">₹0</div></div><div class="card stat"><div class="label">Total debited</div><div class="amount purple-t" id="anDebit">₹0</div></div><div class="card stat"><div class="label">Outstanding</div><div class="amount green-t" id="anOwed">₹0</div></div></div><div class="grid split"><div class="card"><h2>Category breakdown</h2><div id="anCategories"></div></div><div class="card"><h2>Where your money went</h2><div id="anPeople"></div></div></div><div class="card" style="margin-top:16px"><h2>Trip spending</h2><div class="label">Your total across all trips</div><div class="amount" id="analytics-trip-total">₹0</div><div id="analytics-trip-breakdown"></div></div></section>
+<section class="page" id="analytics"><div class="grid stats"><div class="card stat"><div class="label">Personal expenses</div><div class="amount red-t" id="anExpense">₹0</div></div><div class="card stat"><div class="label">Money lent</div><div class="amount" id="anLent">₹0</div></div><div class="card stat"><div class="label">Total debited</div><div class="amount purple-t" id="anDebit">₹0</div></div><div class="card stat"><div class="label">Outstanding</div><div class="amount green-t" id="anOwed">₹0</div></div></div><div class="grid split"><div class="card"><h2>Category breakdown</h2><div id="anCategories"></div></div><div class="card"><h2>Where your money went</h2><div id="anPeople"></div></div></div><div class="card" style="margin-top:16px"><h2>Trip spending</h2><p class="muted small">Compare your personal spending after refunds. Assign expenses in Trips to include them here.</p><div class="label">Your total across all trips</div><div class="amount" id="analytics-trip-total">₹0</div><div id="analytics-trip-breakdown"></div></div></section>
 </main></div>
 
 <div class="modal" id="modal"><div class="modalbox"><div class="modalhead"><h2 id="modalTitle">Add transaction</h2><button class="close" id="closeModal">×</button></div><form id="entryForm"><input type="hidden" name="editId" id="editId" value=""><div class="formgrid" id="formFields"></div><div class="actions"><button class="btn primary" type="submit">Save transaction</button><button class="btn" type="button" id="cancelModal">Cancel</button></div><div class="hint" id="formHint"></div></form></div></div>
@@ -1920,23 +1932,34 @@ function renderTripAnalytics(){
   const costs = new Map(data.tx.map(t => [t.id, cents(personalExpenseAmount(t))]));
   const counted = new Set();
   const dateFormat = new Intl.DateTimeFormat('en-IN', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'});
-  const trips = (data.trips || []).map(trip => {
+  function formatDate(value){
+    const date = new Date(value || '');
+    return Number.isFinite(date.getTime()) ? dateFormat.format(date) : '';
+  }
+  const trips = (Array.isArray(data.trips) ? data.trips : []).filter(Boolean).map(trip => {
     let cost = 0;
-    for(const id of new Set(trip.transactions)){
+    for(const id of new Set(Array.isArray(trip.transactions) ? trip.transactions : [])){
       cost += costs.get(id) || 0;
       counted.add(id);
     }
     return {trip, cost};
-  }).sort((a,b) => b.trip.start.localeCompare(a.trip.start));
+  }).sort((a,b) => String(b.trip.start || '').localeCompare(String(a.trip.start || '')));
   const total = Array.from(counted).reduce((sum,id) => sum + (costs.get(id) || 0), 0);
+  const largestSpend = trips.reduce((max,row) => Math.max(max,row.cost), 1);
   setText('analytics-trip-total', fmt(total/100));
   document.getElementById('analytics-trip-breakdown').innerHTML = trips.map(({trip,cost}) => {
-    const dates = dateFormat.formatRange(new Date(trip.start),new Date(trip.end));
+    const dates = [...new Set([formatDate(trip.start),formatDate(trip.end)].filter(Boolean))].join(' – ');
     const remaining = trip.budget - cost;
     const budget = trip.budget == null ? '' :
       `<div class="muted small">Budget ${fmt(trip.budget/100)} · ${remaining === 0 ? 'On budget' : fmt(Math.abs(remaining)/100) + (remaining > 0 ? ' left' : ' over budget')}</div>`;
-    return `<div class="tx-row"><div class="grow"><strong>${esc(trip.name)}</strong><div class="muted small">${esc(dates)}</div>${budget}</div><div class="right"><strong>${fmt(cost/100)}</strong><div class="muted small">Your spend</div></div></div>`;
-  }).join('') || '<p class="muted">Create a trip and add expenses to see spending here.</p>';
+    const width = Math.max(cost,0) / largestSpend * 100;
+    return `<article class="trip-spend-row">
+      <div class="trip-spend-header"><div class="grow"><strong>${esc(trip.name || 'Untitled trip')}</strong>
+      <div class="muted small">${esc(dates || 'Dates unavailable')}</div>${budget}</div>
+      <div class="right"><strong>${fmt(cost/100)}</strong><div class="muted small">Your spend</div></div></div>
+      <div class="trip-spend-track" aria-hidden="true"><span style="width:${width}%"></span></div>
+    </article>`;
+  }).join('') || '<p class="muted">Create a trip and assign expenses to see spending here.</p><button type="button" class="btn" data-goto="trips">Go to Trips</button>';
 }
 function renderTrips(){
   const trips = data.trips || [];
@@ -2043,12 +2066,12 @@ document.getElementById('trip-details').addEventListener('click', event => {
   renderTrips();
 });
 function goto(id){
-  if(id === 'analytics') renderTripAnalytics();
   if(id === 'trips') renderTrips();
   if(id !== 'transactions') currentCategoryFilter = null;
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === id));
   document.querySelectorAll('.nav').forEach(n => n.classList.toggle('active', n.dataset.page === id));
   setText('pageTitle', PAGE_TITLES[id] || '');
+  if(id === 'analytics') renderTripAnalytics();
   if(id === 'transactions') renderTxTable();
 }
 

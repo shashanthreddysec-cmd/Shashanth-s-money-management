@@ -115,6 +115,8 @@ button,input,select,textarea{touch-action:manipulation}
 .trip-spend-row:last-child{border-bottom:0}
 .trip-spend-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .trip-spend-header .grow{overflow-wrap:anywhere}
+.trip-spend-link{background:none;padding:0;color:var(--text);font-weight:750;text-align:left;text-decoration:underline;text-underline-offset:3px}
+.trip-spend-link:hover,.trip-spend-link:focus-visible{color:var(--blue)}
 .trip-spend-track{margin-top:9px;height:8px;border-radius:999px;background:var(--line);overflow:hidden}
 .trip-spend-track span{display:block;height:100%;background:linear-gradient(90deg,var(--purple),var(--blue));border-radius:inherit;transform-origin:left}
 #analytics.active .trip-spend-row{animation:trip-reveal .24s ease-out both}
@@ -1954,7 +1956,7 @@ function renderTripAnalytics(){
       `<div class="muted small">Budget ${fmt(trip.budget/100)} · ${remaining === 0 ? 'On budget' : fmt(Math.abs(remaining)/100) + (remaining > 0 ? ' left' : ' over budget')}</div>`;
     const width = Math.max(cost,0) / largestSpend * 100;
     return `<article class="trip-spend-row">
-      <div class="trip-spend-header"><div class="grow"><strong>${esc(trip.name || 'Untitled trip')}</strong>
+      <div class="trip-spend-header"><div class="grow"><button type="button" class="trip-spend-link" data-view-trip="${esc(trip.id)}">${esc(trip.name || 'Untitled trip')}</button>
       <div class="muted small">${esc(dates || 'Dates unavailable')}</div>${budget}</div>
       <div class="right"><strong>${fmt(cost/100)}</strong><div class="muted small">Your spend</div></div></div>
       <div class="trip-spend-track" aria-hidden="true"><span style="width:${width}%"></span></div>
@@ -2011,7 +2013,7 @@ function renderTrips(){
     ${p.owed > p.repaid ? `<button type="button" class="btn" data-trip-repay="${esc(p.name)}">Record repayment</button>` : ''}</div>`).join('') || '<p class="muted">Split a trip expense to track repayments here.</p>'}
     <h2>Your cost by category</h2>
     ${Array.from(categories, ([name,value]) => `<div>${esc(name)} · ${fmt(value/100)}</div>`).join('') || '<p class="muted">Assign an expense to see the breakdown.</p>'}
-    <h2>Trip transactions</h2>
+    <h2 id="linked-trip-transactions" tabindex="-1">Trip transactions (${linked.length})</h2>
     <button class="btn" type="button" data-trip-expense>Add trip expense</button>
     ${rows(linked,'remove')}
     <h2>Suggested from your trip dates</h2>${rows(suggested,'add')}
@@ -2081,6 +2083,18 @@ document.getElementById('clearCatFilter').onclick = () => {
 };
 
 document.addEventListener('click', e => {
+  const tripLink = e.target.closest('[data-view-trip]');
+  if(tripLink){
+    goto('trips');
+    document.getElementById('trip-select').value = tripLink.dataset.viewTrip;
+    renderTrips();
+    const heading = document.getElementById('linked-trip-transactions');
+    if(heading){
+      heading.focus({preventScroll:true});
+      heading.scrollIntoView({block:'center', behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+    }
+    return;
+  }
   const el = e.target.closest('[data-open],[data-goto],[data-act],[data-filter],[data-page]');
   if(!el) return;
 

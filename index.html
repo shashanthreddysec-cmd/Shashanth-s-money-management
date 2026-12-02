@@ -238,7 +238,7 @@ button,input,select,textarea{touch-action:manipulation}
 <p id="trip-error" role="alert" class="red-t"></p>
 </form>
 <select id="trip-select" aria-label="Select a trip"></select>
-<div id="trip-details"></div></div></section>
+<div id="trip-save-status" role="status"></div><div id="trip-details"></div></div></section>
 <section class="page" id="analytics"><div class="grid stats"><div class="card stat"><div class="label">Personal expenses</div><div class="amount red-t" id="anExpense">₹0</div></div><div class="card stat"><div class="label">Money lent</div><div class="amount" id="anLent">₹0</div></div><div class="card stat"><div class="label">Total debited</div><div class="amount purple-t" id="anDebit">₹0</div></div><div class="card stat"><div class="label">Outstanding</div><div class="amount green-t" id="anOwed">₹0</div></div></div><div class="grid split"><div class="card"><h2>Category breakdown</h2><div id="anCategories"></div></div><div class="card"><h2>Where your money went</h2><div id="anPeople"></div></div></div><div class="card" style="margin-top:16px"><h2>Trip spending</h2><p class="muted small">Compare your personal spending after refunds. Assign expenses in Trips to include them here.</p><div class="label">Your total across all trips</div><div class="amount" id="analytics-trip-total">₹0</div><div id="analytics-trip-breakdown"></div></div></section>
 </main></div>
 
@@ -607,6 +607,7 @@ function render(){
       '<b class="green-t">' + fmt(p.owed) + '</b></div>';
   }).join('') || '<div class="empty">No outstanding amounts yet.</div>');
 
+  const recentTripNames = tripNamesByTransaction();
   const recent = data.tx.slice().sort(byDateDesc).slice(0,5);
   setHTML('recentTx', recent.map(t => {
     const isIn = (t.type === 'income' || t.type === 'repayment' || t.type === 'refund');
@@ -614,7 +615,7 @@ function render(){
     const cls  = t.type === 'transfer' ? 'muted' : (isIn ? 'green-t' : 'red-t');
 
     return '<div class="tx-row" data-act="view" data-id="' + esc(t.id) + '" title="View transaction details">' +
-      '<div class="grow"><b>' + esc(t.title || txLabel(t)) + '</b>' +
+      '<div class="grow"><div class="tx-name"><b>' + esc(t.title || txLabel(t)) + '</b>' + tripBadge(recentTripNames.get(t.id)) + '</div>' +
       '<div class="small muted">' + esc(formatDate(t.date)) + ' · ' + esc(txSubtitle(t)) + '</div></div>' +
       '<b class="' + cls + '">' + sign + fmt(t.amount) + '</b></div>';
   }).join('') || '<div class="empty">No transactions yet. Add your first entry.</div>');
@@ -1789,6 +1790,7 @@ function onSubmit(e){
     document.getElementById('txTo').value = '';
     render();
     goto(trip ? 'trips' : 'dashboard');
+    if(trip && !oldTx) showTripSave(combined, trip);
     return;
   }
 
@@ -1876,7 +1878,7 @@ function onSubmit(e){
 
   if(t.type === 'lent' || t.type === 'repayment') selectedPerson = t.person;
 
-  if(trip && !oldTx && ['expense','repayment','refund'].includes(t.type)) trip.transactions.push(t.id);
+  if(trip && !oldTx && ['expense','lent','repayment','refund'].includes(t.type)) trip.transactions.push(t.id);
   save();
   closeModal();
 
@@ -1889,8 +1891,17 @@ function onSubmit(e){
 
   render();
 
-  if(trip) goto('trips');
+  if(trip){
+    goto('trips');
+    if(!oldTx && trip.transactions.includes(t.id)) showTripSave(t, trip);
+  }
   else if(t.type === 'lent' || t.type === 'repayment') goto('people');
+}
+
+function showTripSave(tx, trip){
+  setHTML('trip-save-status', '<p>Saved to Transactions · ' + esc(trip.name) + ' · ' +
+    esc(fmt(tx.amount)) + ' · ' + esc(accountName(tx.account)) + ' ' +
+    '<button type="button" class="btn" data-act="view" data-id="' + esc(tx.id) + '">View saved entry</button></p>');
 }
 
 function editTx(id){
@@ -2057,7 +2068,10 @@ function renderTrips(){
     <h2>Suggested from your trip dates</h2>${rows(suggested,'add')}
     <details><summary>Find expenses or repayments outside the trip dates</summary>${rows(other,'add')}</details>`;
 }
-document.getElementById('trip-select').addEventListener('change', renderTrips);
+document.getElementById('trip-select').addEventListener('change', () => {
+  setHTML('trip-save-status', '');
+  renderTrips();
+});
 document.getElementById('trip-create').addEventListener('submit', event => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -216,6 +216,12 @@ button,input,select,textarea{touch-action:manipulation}
                 <option value="debit">All Debits (Expense + Lent)</option>
                 <option value="credit">All Credits (Income + Repay + Refund)</option>
             </select>
+            <select id="txAccount" aria-label="Payment account">
+                <option value="">All accounts</option>
+                <option value="cash">Cash</option>
+                <option value="lite">BHIM UPI Lite</option>
+                <option value="bank">Bank account</option>
+            </select>
             <input type="text" inputmode="numeric" maxlength="8" placeholder="DD-MM-YY" pattern="[0-9]{2}-[0-9]{2}-[0-9]{2}" id="txFrom">
             <input type="text" inputmode="numeric" maxlength="8" placeholder="DD-MM-YY" pattern="[0-9]{2}-[0-9]{2}-[0-9]{2}" id="txTo">
         </div>
@@ -760,10 +766,12 @@ function tripBadge(name){
 function filteredTx(tripNames = tripNamesByTransaction()){
   const q    = (document.getElementById('txSearch').value || '').trim().toLowerCase();
   const type = document.getElementById('txType').value || '';
+  const account = document.getElementById('txAccount').value;
   const from = parseDisplayDate(document.getElementById('txFrom').value);
   const to   = parseDisplayDate(document.getElementById('txTo').value);
 
   return data.tx.filter(t => {
+    if(account && !(t.type === 'transfer' ? t.from === account || t.to === account : t.account === account)) return false;
     if(q){
       const hay = [t.title, t.notes, tripNames.get(t.id), t.person, t.category, t.sourceName, t.sourceType, t.chargeCategory,
         ...(t.peopleSplits ? t.peopleSplits.map(p => p.name) : [])]
@@ -1785,6 +1793,7 @@ function onSubmit(e){
     save();
     closeModal();
     document.getElementById('txSearch').value = '';
+    document.getElementById('txAccount').value = '';
     document.getElementById('txType').value = '';
     document.getElementById('txFrom').value = '';
     document.getElementById('txTo').value = '';
@@ -1884,6 +1893,7 @@ function onSubmit(e){
 
   if(!oldTx){
     document.getElementById('txSearch').value = '';
+    document.getElementById('txAccount').value = '';
     document.getElementById('txType').value = '';
     document.getElementById('txFrom').value = '';
     document.getElementById('txTo').value = '';
@@ -2162,6 +2172,7 @@ document.addEventListener('click', e => {
     goto('transactions');
     currentCategoryFilter = null;
     document.getElementById('txSearch').value = '';
+    document.getElementById('txAccount').value = '';
     document.getElementById('txType').value = el.dataset.filter;
     document.getElementById('txFrom').value = '';
     document.getElementById('txTo').value = '';
@@ -2180,6 +2191,7 @@ document.addEventListener('click', e => {
     currentCategoryFilter = el.dataset.targetcat;
     goto('transactions');
     document.getElementById('txSearch').value = '';
+    document.getElementById('txAccount').value = '';
     document.getElementById('txType').value = '';
     const month = el.dataset.month || '';
     const [year, monthNumber] = month.split('-').map(Number);
@@ -2225,7 +2237,7 @@ document.addEventListener('keydown', e => {
   else if(document.getElementById('modal').classList.contains('show')) closeModal();
 });
 
-['txSearch','txType','txFrom','txTo'].forEach(id => {
+['txSearch','txType','txAccount','txFrom','txTo'].forEach(id => {
   const el = document.getElementById(id);
   el.addEventListener('input', renderTxTable);
   el.addEventListener('change', renderTxTable);

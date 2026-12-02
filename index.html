@@ -214,8 +214,8 @@ button,input,select,textarea{touch-action:manipulation}
                 <option value="debit">All Debits (Expense + Lent)</option>
                 <option value="credit">All Credits (Income + Repay + Refund)</option>
             </select>
-            <input type="date" id="txFrom">
-            <input type="date" id="txTo">
+            <input type="text" inputmode="numeric" maxlength="8" placeholder="DD-MM-YY" pattern="[0-9]{2}-[0-9]{2}-[0-9]{2}" id="txFrom">
+            <input type="text" inputmode="numeric" maxlength="8" placeholder="DD-MM-YY" pattern="[0-9]{2}-[0-9]{2}-[0-9]{2}" id="txTo">
         </div>
         <div class="tablewrap"><table><thead><tr><th>Date</th><th>Details</th><th>Category / person</th><th>Account</th><th>Amount</th><th></th></tr></thead><tbody id="txTable"></tbody></table></div>
     </div>
@@ -229,8 +229,8 @@ button,input,select,textarea{touch-action:manipulation}
 <h2>Trips</h2>
 <form id="trip-create">
 <div class="field"><label>Trip name <input name="name" required maxlength="100" placeholder="Delhi–Manali"></label></div>
-<div class="field"><label>Start date <input type="date" name="start" required></label></div>
-<div class="field"><label>End date <input type="date" name="end" required></label></div>
+<div class="field"><label>Start date <input type="text" inputmode="numeric" maxlength="8" placeholder="DD-MM-YY" pattern="[0-9]{2}-[0-9]{2}-[0-9]{2}" name="start" required></label></div>
+<div class="field"><label>End date <input type="text" inputmode="numeric" maxlength="8" placeholder="DD-MM-YY" pattern="[0-9]{2}-[0-9]{2}-[0-9]{2}" name="end" required></label></div>
 <button class="btn primary" type="submit">Create trip</button>
 <div class="field"><label>Personal budget (₹, optional) <input type="number" name="budget" min="0" step="0.01"></label></div>
 <p id="trip-error" role="alert" class="red-t"></p>
@@ -270,6 +270,18 @@ let cloudSyncing = false;
 
 function fresh(){ return {version:2, opening:{bank:0,lite:0,cash:0}, tx:[]}; }
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function formatDate(value){
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+  return match ? [match[3],match[2],match[1].slice(-2)].join('-') : '';
+}
+function parseDisplayDate(value, previous){
+  if(previous && formatDate(previous) === value) return previous;
+  const match = /^(\d{2})-(\d{2})-(\d{2})$/.exec(String(value || '').trim());
+  if(!match) return '';
+  const iso = '20' + match[3] + '-' + match[2] + '-' + match[1];
+  const date = new Date(iso);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === iso ? iso : '';
+}
 function today(){
   const d = new Date();
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -601,7 +613,7 @@ function render(){
 
     return '<div class="tx-row" data-act="view" data-id="' + esc(t.id) + '" title="View transaction details">' +
       '<div class="grow"><b>' + esc(t.title || txLabel(t)) + '</b>' +
-      '<div class="small muted">' + esc(t.date) + ' · ' + esc(txSubtitle(t)) + '</div></div>' +
+      '<div class="small muted">' + esc(formatDate(t.date)) + ' · ' + esc(txSubtitle(t)) + '</div></div>' +
       '<b class="' + cls + '">' + sign + fmt(t.amount) + '</b></div>';
   }).join('') || '<div class="empty">No transactions yet. Add your first entry.</div>');
 
@@ -733,8 +745,8 @@ function chart(){
 function filteredTx(){
   const q    = (document.getElementById('txSearch').value || '').trim().toLowerCase();
   const type = document.getElementById('txType').value || '';
-  const from = document.getElementById('txFrom').value || '';
-  const to   = document.getElementById('txTo').value || '';
+  const from = parseDisplayDate(document.getElementById('txFrom').value);
+  const to   = parseDisplayDate(document.getElementById('txTo').value);
 
   return data.tx.filter(t => {
     if(q){
@@ -790,7 +802,7 @@ function txRowHTML(t){
 
   const acct = t.type === 'transfer' ? '—' : accountName(t.account);
   return '<tr data-act="view" data-id="' + esc(t.id) + '" title="View transaction details">' +
-    '<td>' + esc(t.date) + '</td>' +
+    '<td>' + esc(formatDate(t.date)) + '</td>' +
     '<td><b>' + esc(t.title || txLabel(t)) + '</b><div class="small muted">' + esc(t.notes || '') + '</div></td>' +
     '<td>' + esc(detail) + '</td>' +
     '<td>' + esc(acct) + '</td>' +
@@ -962,7 +974,7 @@ function showPerson(name, scroll){
           label = 'Money lent (split)';
         }
         return '<tr data-act="view" data-id="' + esc(t.id) + '" title="View transaction details">' +
-          '<td>' + esc(t.date) + '</td>' +
+          '<td>' + esc(formatDate(t.date)) + '</td>' +
           '<td><b>' + esc(t.title || t.category || '—') + '</b><div class="small muted">' + esc(t.notes || '') + '</div></td>' +
           '<td>' + esc(label) + '</td>' +
           '<td>' + esc(accountName(t.account)) + '</td>' +
@@ -1015,7 +1027,7 @@ function receiptHTML(t){
     push('Paid from', accountName(t.account));
     push('Your share', fmt(t.myShare));
     push('Split with', t.peopleSplits.map(p => p.name).join(', '));
-    push('Due date', t.due);
+    push('Due date', formatDate(t.due));
   } else if(t.type === 'expense'){
     if(t.splits && t.splits.length){
       itemsHTML = '<div class="rc-dash"></div><div class="rc-items-title">Items</div>' +
@@ -1028,7 +1040,7 @@ function receiptHTML(t){
     }
     push('Category', t.category && t.category !== 'Split' ? t.category : (t.splits ? 'Split categories' : ''));
     push('Paid from', accountName(t.account));
-    push('Due date', t.due);
+    push('Due date', formatDate(t.due));
   } else if(t.type === 'income'){
     push('Source', t.sourceName ? (t.sourceName + (t.sourceType ? ' · ' + t.sourceType : '')) : '');
     push('Received into', accountName(t.account));
@@ -1036,7 +1048,7 @@ function receiptHTML(t){
     push('Person', t.person);
     push('Category', t.category || 'Owe People');
     push('Sent from', accountName(t.account));
-    push('Expected return', t.due);
+    push('Expected return', formatDate(t.due));
   } else if(t.type === 'repayment'){
     push('Person', t.person);
     push('Received into', accountName(t.account));
@@ -1059,7 +1071,7 @@ function receiptHTML(t){
     push('From', accountName(t.from));
     push('To', accountName(t.to));
   }
-  push('Date', t.date);
+  push('Date', formatDate(t.date));
   push('Notes', t.notes);
 
   const canRefund = (t.type === 'expense');
@@ -1072,7 +1084,7 @@ function receiptHTML(t){
       '<div><span class="rc-type">' + esc(TYPE_NAMES[t.type] || 'Transaction') + '</span></div>' +
       '<div class="rc-title">' + esc(t.title || txLabel(t)) + '</div>' +
       '<div class="rc-amt ' + amtCls + '">' + sign + fmt(t.amount) + '</div>' +
-      '<div class="rc-sub">' + esc(t.date) + '</div>' +
+      '<div class="rc-sub">' + esc(formatDate(t.date)) + '</div>' +
     '</div>' +
     itemsHTML +
     '<div class="rc-dash"></div>' +
@@ -1111,6 +1123,7 @@ function field(label, control, full){
 function inputHTML(name, value, opts){
   opts = opts || {};
   const type = opts.type || 'text';
+  if(type === 'date') return '<input name="' + name + '" type="text" inputmode="numeric" maxlength="8" placeholder="DD-MM-YY" pattern="[0-9]{2}-[0-9]{2}-[0-9]{2}"' + ' value="' + esc(formatDate(value)) + '"' + (opts.required === false ? '' : ' required') + '>';
   const required = opts.required !== false;
   let s = '<input name="' + name + '" type="' + type + '" value="' + esc(value == null ? '' : value) + '"';
   if(opts.placeholder) s += ' placeholder="' + esc(opts.placeholder) + '"';
@@ -1623,7 +1636,13 @@ function onSubmit(e){
   const amount = num(o.amount);
   if(!(amount > 0)){ alert('Enter a valid amount.'); return; }
 
-  const date = o.date || today();
+  const date = parseDisplayDate(o.date, oldTx?.date);
+  const due = parseDisplayDate(o.due, oldTx?.due);
+  if(!date || (o.due && !due)){
+    alert('Enter a valid date in DD-MM-YY format.');
+    return;
+  }
+  o.due = due;
   let notes = (o.notes || '').trim();
   let t = null;
 
@@ -1935,11 +1954,6 @@ function tripBalance(trip, key, excludeId){
 function renderTripAnalytics(){
   const costs = new Map(data.tx.map(t => [t.id, cents(personalExpenseAmount(t))]));
   const counted = new Set();
-  const dateFormat = new Intl.DateTimeFormat('en-IN', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'});
-  function formatDate(value){
-    const date = new Date(value || '');
-    return Number.isFinite(date.getTime()) ? dateFormat.format(date) : '';
-  }
   const trips = (Array.isArray(data.trips) ? data.trips : []).filter(Boolean).map(trip => {
     let cost = 0;
     for(const id of new Set(Array.isArray(trip.transactions) ? trip.transactions : [])){
@@ -2001,7 +2015,7 @@ function renderTrips(){
       categories.set(category, (categories.get(category) || 0) + cents(amount));
   }
   const rows = (items, action) => items.map(t => `<div class="tx-row">
-    <div style="flex:1"><strong>${esc(t.type === 'expense' && t.title ? t.title : txLabel(t))}</strong><div class="muted small">${esc(t.date)} · ${esc(t.type)} · ${fmt(t.amount)}</div></div>
+    <div style="flex:1"><strong>${esc(t.type === 'expense' && t.title ? t.title : txLabel(t))}</strong><div class="muted small">${esc(formatDate(t.date))} · ${esc(t.type)} · ${fmt(t.amount)}</div></div>
     <div class="actions">
       ${action === 'remove' ? `
         <button class="btn" type="button" data-act="view" data-id="${esc(t.id)}">View</button>
@@ -2010,7 +2024,7 @@ function renderTrips(){
       <button class="btn" type="button" data-trip-action="${action}" data-trip-tx="${esc(t.id)}">${action === 'add' ? 'Assign' : 'Unlink'}</button>
     </div>
   </div>`).join('') || '<p class="muted">No transactions.</p>';
-  panel.innerHTML = `<p class="muted">${esc(trip.start)} to ${esc(trip.end)}</p>
+  panel.innerHTML = `<p class="muted">${esc(formatDate(trip.start))} to ${esc(formatDate(trip.end))}</p>
     <div class="grid stats">${[['Your trip cost',cost],['Paid upfront',paid],['Repayments assigned',repaid],['Still due back',due]].map(([label,value]) =>
       `<div class="card stat"><div class="label">${label}</div><div class="amount">${fmt(value/100)}</div></div>`).join('')}</div>
     <h2>Personal budget</h2>
@@ -2033,10 +2047,10 @@ document.getElementById('trip-create').addEventListener('submit', event => {
   const form = event.currentTarget;
   const fields = new FormData(form);
   const name = fields.get('name').trim();
-  const start = fields.get('start');
-  const end = fields.get('end');
-  if(!name || end < start){
-    document.getElementById('trip-error').textContent = 'Enter a trip name and an end date on or after the start date.';
+  const start = parseDisplayDate(fields.get('start'));
+  const end = parseDisplayDate(fields.get('end'));
+  if(!name || !start || !end || end < start){
+    document.getElementById('trip-error').textContent = 'Enter a trip name and valid dates in DD-MM-YY format. The end date must be on or after the start date.';
     return;
   }
   const budget = fields.get('budget');
@@ -2139,8 +2153,8 @@ document.addEventListener('click', e => {
     document.getElementById('txType').value = '';
     const month = el.dataset.month || '';
     const [year, monthNumber] = month.split('-').map(Number);
-    document.getElementById('txFrom').value = month ? month + '-01' : '';
-    document.getElementById('txTo').value = month ? month + '-' + new Date(year, monthNumber, 0).getDate() : '';
+    document.getElementById('txFrom').value = month ? formatDate(month + '-01') : '';
+    document.getElementById('txTo').value = month ? formatDate(month + '-' + new Date(year, monthNumber, 0).getDate()) : '';
     renderTxTable();
     return;
   }
@@ -2202,12 +2216,12 @@ document.getElementById('exportBtn').onclick = () => {
   const rows = [['date','type','title','person','source','sourceType','category','amount','myShare','splitPeople','amountCancelled','chargeAmount','chargeCategory','account','from','to','due','notes']];
   data.tx.slice().sort(byDateDesc).forEach(t => {
     rows.push([
-      t.date, t.type, t.title || '', t.person || '', t.sourceName || '', t.sourceType || '',
+      formatDate(t.date), t.type, t.title || '', t.person || '', t.sourceName || '', t.sourceType || '',
       t.category || '', t.amount,
       isCombinedExpense(t) ? t.myShare : '',
       isCombinedExpense(t) ? t.peopleSplits.map(p => p.name + ':' + p.shares + ':' + p.amount).join('; ') : '',
       t.amountCancelled || '', t.chargeAmount || '', t.chargeCategory || '',
-      t.account || '', t.from || '', t.to || '', t.due || '', t.notes || ''
+      t.account || '', t.from || '', t.to || '', formatDate(t.due), t.notes || ''
     ]);
   });
   const csv = rows.map(r => r.map(v => '"' + String(v == null ? '' : v).replace(/"/g,'""') + '"').join(',')).join('\n');

@@ -141,7 +141,7 @@ button,input,select,textarea{touch-action:manipulation}
 <div class="sidefoot">Private by default · Stored on this device</div>
 </aside>
 <main class="main">
-<header class="top"><div><div class="muted small">PERSONAL FINANCE</div><h1 id="pageTitle">Your money, clearly.</h1></div><button class="btn" id="exportBtn">↓ Export CSV</button></header>
+<header class="top"><div><div class="muted small">PERSONAL FINANCE</div><h1 id="pageTitle">Your money, clearly.</h1></div><div class="actions"><button class="btn" id="exportBtn">↓ Export CSV</button><button class="btn" id="backupBtn">↓ Full backup</button></div></header>
 
 <section class="page active" id="dashboard">
 <div class="grid hero-grid">
@@ -2252,6 +2252,17 @@ document.getElementById('saveOpening').onclick = () => {
   save();
   render();
   alert('Opening balances saved.');
+};
+
+document.getElementById('backupBtn').onclick = () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type:'application/json'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'money-management-backup-' + today() + '.json';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
 document.getElementById('exportBtn').onclick = () => {

@@ -218,6 +218,7 @@ button,input,select,textarea{touch-action:manipulation}
 <div class="field"><label>Start date <input type="date" name="start" required></label></div>
 <div class="field"><label>End date <input type="date" name="end" required></label></div>
 <button class="btn primary" type="submit">Create trip</button>
+<div class="field"><label>Personal budget (₹, optional) <input type="number" name="budget" min="0" step="0.01"></label></div>
 <p id="trip-error" role="alert" class="red-t"></p>
 </form>
 <select id="trip-select" aria-label="Select a trip"></select>
@@ -1130,7 +1131,8 @@ function personSelectHTML(selectedName) {
          '<input name="newPerson" id="newPerson" placeholder="Enter new person\'s name" style="display:none;margin-top:8px">';
 }
 
-function openModal(type, person, tx){
+function openModal(type, person, tx, tripId = ""){
+  document.getElementById("entryForm").dataset.tripId = tripId;
   person = person || '';
   tx = tx || null;
   const isEdit = !!tx && !!tx.id;
@@ -1592,6 +1594,7 @@ function onSubmit(e){
   e.preventDefault();
   const form = e.target;
   const type = form.dataset.type;
+  const trip = (data.trips || []).find(t => t.id === form.dataset.tripId);
   const o = {};
   new FormData(form).forEach((v,k) => { o[k] = typeof v === 'string' ? v : ''; });
 
@@ -1723,6 +1726,7 @@ function onSubmit(e){
       data.tx.push(combined);
     }
 
+    if(trip) trip.transactions.push(combined.id);
     save();
     closeModal();
     document.getElementById('txSearch').value = '';
@@ -1730,7 +1734,7 @@ function onSubmit(e){
     document.getElementById('txFrom').value = '';
     document.getElementById('txTo').value = '';
     render();
-    goto('dashboard');
+    goto(trip ? 'trips' : 'dashboard');
     return;
   }
 
@@ -1793,6 +1797,10 @@ function onSubmit(e){
       alert('Repayment cannot exceed the outstanding amount for this person (' + fmt(Math.max(0, lent - ret)) + ').');
       return;
     }
+    if(trip && cents(amount) > tripBalance(trip, key)){
+      alert('Repayment exceeds the amount this person owes for this trip.');
+      return;
+    }
     t = {type:'repayment', person:pname, amount:amount, account:o.account || 'bank', date:date, notes:notes};
   }
   else if(type === 'transfer'){
@@ -1814,6 +1822,7 @@ function onSubmit(e){
 
   if(t.type === 'lent' || t.type === 'repayment') selectedPerson = t.person;
 
+  if(trip && ['expense','repayment'].includes(t.type)) trip.transactions.push(t.id);
   save();
   closeModal();
 
@@ -1826,7 +1835,8 @@ function onSubmit(e){
 
   render();
 
-  if(t.type === 'lent' || t.type === 'repayment') goto('people');
+  if(trip) goto('trips');
+  else if(t.type === 'lent' || t.type === 'repayment') goto('people');
 }
 
 function editTx(id){
@@ -1881,6 +1891,28 @@ const PAGE_TITLES = {
   trips:'Trip costs',
   analytics:'Understand your spending'
 };
+function tripSettlements(trip){
+  const people = new Map();
+  function add(person, amount, repaid = false){
+    const name = (person || '').trim();
+    if(!name) return;
+    const key = name.toLowerCase();
+    if(!people.has(key)) people.set(key, {name, owed:0, repaid:0});
+    const balance = people.get(key);
+    balance[repaid ? 'repaid' : 'owed'] += cents(amount);
+  }
+  const ids = new Set(trip.transactions);
+  for(const t of data.tx){
+    if(!ids.has(t.id)) continue;
+    if(isCombinedExpense(t)) t.peopleSplits.forEach(p => add(p.name,p.amount));
+    if(t.type === 'lent' || t.type === 'repayment') add(t.person,t.amount,t.type === 'repayment');
+  }
+  return people;
+}
+function tripBalance(trip, key){
+  const person = tripSettlements(trip).get(key);
+  return person ? Math.max(0,person.owed-person.repaid) : 0;
+}
 function renderTrips(){
   const trips = data.trips || [];
   const select = document.getElementById('trip-select');
@@ -1900,14 +1932,14 @@ function renderTrips(){
   const inDates = t => t.date >= trip.start && t.date <= trip.end;
   const suggested = available.filter(inDates);
   const other = available.filter(t => !inDates(t));
-  let paid = 0, cost = 0, owed = 0, repaid = 0;
+  const settlements = Array.from(tripSettlements(trip).values());
+  const due = settlements.reduce((sum,p) => sum + Math.max(0,p.owed-p.repaid),0);
+  let paid = 0, cost = 0, repaid = 0;
   const categories = new Map();
   for(const t of linked){
     const personal = personalExpenseAmount(t);
     cost += cents(personal);
     if(t.type === 'expense' || t.type === 'lent') paid += cents(t.amount);
-    if(t.type === 'expense') owed += cents(t.amount) - cents(personal);
-    if(t.type === 'lent') owed += cents(t.amount);
     if(t.type === 'repayment') repaid += cents(t.amount);
     if(t.type !== 'expense' && t.type !== 'refund') continue;
     const splits = t.type === 'expense' && t.splits?.length ? t.splits : [
@@ -1917,16 +1949,22 @@ function renderTrips(){
       categories.set(category, (categories.get(category) || 0) + cents(amount));
   }
   const rows = (items, action) => items.map(t => `<div class="tx-row">
-    <div style="flex:1"><strong>${esc(txLabel(t))}</strong><div class="muted small">${esc(t.date)} · ${esc(t.type)} · ${fmt(t.amount)}</div></div>
+    <div style="flex:1"><strong>${esc(t.type === 'expense' && t.title ? t.title : txLabel(t))}</strong><div class="muted small">${esc(t.date)} · ${esc(t.type)} · ${fmt(t.amount)}</div></div>
     <button class="btn" type="button" data-trip-action="${action}" data-trip-tx="${esc(t.id)}">${action === 'add' ? 'Assign' : 'Remove'}</button>
   </div>`).join('') || '<p class="muted">No transactions.</p>';
   panel.innerHTML = `<p class="muted">${esc(trip.start)} to ${esc(trip.end)}</p>
-    <div class="grid stats">${[['Your trip cost',cost],['Paid upfront',paid],['Repayments assigned',repaid],['Still due back',Math.max(0,owed-repaid)]].map(([label,value]) =>
+    <div class="grid stats">${[['Your trip cost',cost],['Paid upfront',paid],['Repayments assigned',repaid],['Still due back',due]].map(([label,value]) =>
       `<div class="card stat"><div class="label">${label}</div><div class="amount">${fmt(value/100)}</div></div>`).join('')}</div>
+    <h2>Personal budget</h2>
+    ${trip.budget == null ? '' : `<p>${fmt(Math.abs(trip.budget-cost)/100)} ${cost > trip.budget ? 'over budget' : 'left in budget'}</p>`}
+    <form data-trip-budget><div class="field"><label>Budget (₹) <input name="budget" type="number" min="0" step="0.01" value="${trip.budget == null ? '' : trip.budget/100}"></label></div><button class="btn" type="submit">Save budget</button></form>
+    <h2>Group settlements</h2>
+    ${settlements.map(p => `<div class="tx-row"><div class="grow"><strong>${esc(p.name)}</strong><div class="muted small">${fmt(p.repaid/100)} received · ${fmt(Math.max(0,p.owed-p.repaid)/100)} due back</div></div>
+    ${p.owed > p.repaid ? `<button type="button" class="btn" data-trip-repay="${esc(p.name)}">Record repayment</button>` : ''}</div>`).join('') || '<p class="muted">Split a trip expense to track repayments here.</p>'}
     <h2>Your cost by category</h2>
     ${Array.from(categories, ([name,value]) => `<div>${esc(name)} · ${fmt(value/100)}</div>`).join('') || '<p class="muted">Assign an expense to see the breakdown.</p>'}
     <h2>Trip transactions</h2>
-    <button class="btn" type="button" data-open="expense">Record an expense</button>
+    <button class="btn" type="button" data-trip-expense>Add trip expense</button>
     ${rows(linked,'remove')}
     <h2>Suggested from your trip dates</h2>${rows(suggested,'add')}
     <details><summary>Find expenses or repayments outside the trip dates</summary>${rows(other,'add')}</details>`;
@@ -1943,7 +1981,8 @@ document.getElementById('trip-create').addEventListener('submit', event => {
     document.getElementById('trip-error').textContent = 'Enter a trip name and an end date on or after the start date.';
     return;
   }
-  const trip = {id:uid(), name, start, end, transactions:[]};
+  const budget = fields.get('budget');
+  const trip = {id:uid(), name, start, end, budget:budget === '' ? null : cents(budget), transactions:[]};
   (data.trips ||= []).push(trip);
   save();
   form.reset();
@@ -1952,7 +1991,22 @@ document.getElementById('trip-create').addEventListener('submit', event => {
   document.getElementById('trip-select').value = trip.id;
   renderTrips();
 });
+document.getElementById('trip-details').addEventListener('submit', event => {
+  if(!event.target.matches('[data-trip-budget]')) return;
+  event.preventDefault();
+  const trip = (data.trips || []).find(t => t.id === document.getElementById('trip-select').value);
+  if(!trip) return;
+  const budget = new FormData(event.target).get('budget');
+  trip.budget = budget === '' ? null : cents(budget);
+  save();
+  renderTrips();
+});
 document.getElementById('trip-details').addEventListener('click', event => {
+  const tripId = document.getElementById('trip-select').value;
+  const expense = event.target.closest('[data-trip-expense]');
+  const repay = event.target.closest('[data-trip-repay]');
+  if(expense){ openModal('expense', '', null, tripId); return; }
+  if(repay){ openModal('repayment', repay.dataset.tripRepay, null, tripId); return; }
   const button = event.target.closest('[data-trip-action]');
   if(!button) return;
   const trip = (data.trips || []).find(t => t.id === document.getElementById('trip-select').value);

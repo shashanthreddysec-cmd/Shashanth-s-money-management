@@ -223,7 +223,7 @@ button,input,select,textarea{touch-action:manipulation}
 </form>
 <select id="trip-select" aria-label="Select a trip"></select>
 <div id="trip-details"></div></div></section>
-<section class="page" id="analytics"><div class="grid stats"><div class="card stat"><div class="label">Personal expenses</div><div class="amount red-t" id="anExpense">₹0</div></div><div class="card stat"><div class="label">Money lent</div><div class="amount" id="anLent">₹0</div></div><div class="card stat"><div class="label">Total debited</div><div class="amount purple-t" id="anDebit">₹0</div></div><div class="card stat"><div class="label">Outstanding</div><div class="amount green-t" id="anOwed">₹0</div></div></div><div class="grid split"><div class="card"><h2>Category breakdown</h2><div id="anCategories"></div></div><div class="card"><h2>Where your money went</h2><div id="anPeople"></div></div></div></section>
+<section class="page" id="analytics"><div class="grid stats"><div class="card stat"><div class="label">Personal expenses</div><div class="amount red-t" id="anExpense">₹0</div></div><div class="card stat"><div class="label">Money lent</div><div class="amount" id="anLent">₹0</div></div><div class="card stat"><div class="label">Total debited</div><div class="amount purple-t" id="anDebit">₹0</div></div><div class="card stat"><div class="label">Outstanding</div><div class="amount green-t" id="anOwed">₹0</div></div></div><div class="grid split"><div class="card"><h2>Category breakdown</h2><div id="anCategories"></div></div><div class="card"><h2>Where your money went</h2><div id="anPeople"></div></div></div><div class="card" style="margin-top:16px"><h2>Trip spending</h2><div class="label">Your total across all trips</div><div class="amount" id="analytics-trip-total">₹0</div><div id="analytics-trip-breakdown"></div></div></section>
 </main></div>
 
 <div class="modal" id="modal"><div class="modalbox"><div class="modalhead"><h2 id="modalTitle">Add transaction</h2><button class="close" id="closeModal">×</button></div><form id="entryForm"><input type="hidden" name="editId" id="editId" value=""><div class="formgrid" id="formFields"></div><div class="actions"><button class="btn primary" type="submit">Save transaction</button><button class="btn" type="button" id="cancelModal">Cancel</button></div><div class="hint" id="formHint"></div></form></div></div>
@@ -605,6 +605,7 @@ function render(){
       '<div><button class="btn" data-act="person" data-name="' + esc(p.name) + '">View details →</button></div></div></div>';
   }).join('') || '<div class="empty">No people added. Use “Lend money” to create a record.</div>');
 
+  renderTripAnalytics();
   setText('anExpense', fmt(z.expense));
   setText('anLent', fmt(z.lent));
   setText('anDebit', fmt(z.debit));
@@ -1913,6 +1914,27 @@ function tripBalance(trip, key){
   const person = tripSettlements(trip).get(key);
   return person ? Math.max(0,person.owed-person.repaid) : 0;
 }
+function renderTripAnalytics(){
+  const costs = new Map(data.tx.map(t => [t.id, cents(personalExpenseAmount(t))]));
+  const counted = new Set();
+  let total = 0;
+  const trips = (data.trips || []).map(trip => {
+    let cost = 0;
+    for(const id of new Set(trip.transactions)){
+      const amount = costs.get(id) || 0;
+      cost += amount;
+      if(!counted.has(id)){
+        total += amount;
+        counted.add(id);
+      }
+    }
+    return {trip, cost};
+  }).sort((a,b) => b.trip.start.localeCompare(a.trip.start));
+  setText('analytics-trip-total', fmt(total/100));
+  document.getElementById('analytics-trip-breakdown').innerHTML = trips.map(({trip,cost}) =>
+    `<div class="tx-row"><div class="grow"><strong>${esc(trip.name)}</strong><div class="muted small">${esc(trip.start)} to ${esc(trip.end)}</div></div><strong>${fmt(cost/100)}</strong></div>`
+  ).join('') || '<p class="muted">Create a trip and add expenses to see spending here.</p>';
+}
 function renderTrips(){
   const trips = data.trips || [];
   const select = document.getElementById('trip-select');
@@ -2018,6 +2040,7 @@ document.getElementById('trip-details').addEventListener('click', event => {
   renderTrips();
 });
 function goto(id){
+  if(id === 'analytics') renderTripAnalytics();
   if(id === 'trips') renderTrips();
   if(id !== 'transactions') currentCategoryFilter = null;
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === id));

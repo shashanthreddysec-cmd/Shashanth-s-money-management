@@ -255,6 +255,7 @@ button,input,select,textarea{touch-action:manipulation}
 const KEY = 'mymoney_v1';
 // Added specific categories for transfers
 const MAIN_CATEGORIES = ['Food','Shopping','Travel','Clothing','Personal care','Education','Bills','Entertainment','Health','Gifts','Delivery','Fees','Owe People','Other'];
+const TRIP_CATEGORIES = ['Stay','Food','Transport','Activities','Shopping','Fees','Other'];
 const CATEGORIES = [...MAIN_CATEGORIES, 'UPI Lite Wallet', 'Converted into cash'];
 const ACCOUNTS = [{v:'bank',l:'Bank account'},{v:'lite',l:'BHIM UPI Lite'},{v:'cash',l:'Cash'}];
 
@@ -1154,6 +1155,7 @@ function openModal(type, person, tx, tripId = ""){
   person = person || '';
   tx = tx || null;
   const isEdit = !!tx && !!tx.id;
+  const formCategories = tripId ? [...new Set([...TRIP_CATEGORIES, ...MAIN_CATEGORIES, tx?.category, tx?.chargeCategory].filter(Boolean))] : CATEGORIES;
   const f = document.getElementById('formFields');
   const formEl = document.getElementById('entryForm');
   let title = '', html = '', hint = '';
@@ -1175,7 +1177,7 @@ function openModal(type, person, tx, tripId = ""){
       '</div>' +
       '<div id="standardCatWrap" class="field full">' +
         '<label>Category</label>' +
-        selectHTML('category', CATEGORIES.map(c => ({v:c, l:c})), cat) +
+        selectHTML('category', formCategories.map(c => ({v:c, l:c})), cat) +
       '</div>' +
       '<div id="catSplitSection" class="field full" style="display:none;background:#0d1426;padding:12px;border-radius:10px;border:1px dashed var(--line);margin-top:8px">' +
         '<div id="catSplitList" style="display:flex;flex-direction:column;gap:8px;"></div>' +
@@ -1220,14 +1222,14 @@ function openModal(type, person, tx, tripId = ""){
       field('What was this refund for?', inputHTML('title', tx ? tx.title : '', {placeholder:'e.g. Myntra Cancellation'})) +
       field('Refund amount received (₹)', inputHTML('amount', tx ? tx.amount : '', {type:'number', min:'0.01', step:'0.01'})) +
       field('Value of items being cancelled (₹)', inputHTML('amountCancelled', cancelledVal, {type:'number', min:'0', step:'0.01', required:false, placeholder:'E.g., cost of 2 tickets out of 3.'})) +
-      field('Category refunded from', selectHTML('category', CATEGORIES.map(c => ({v:c, l:c})), cat)) +
+      field('Category refunded from', selectHTML('category', formCategories.map(c => ({v:c, l:c})), cat)) +
       '<div id="refundChargeWrap" class="field full" style="display:none;background:#0d1426;padding:12px;border-radius:10px;border:1px dashed var(--line);margin-top:8px">' +
         '<div class="field"><label>Cancellation charge (auto-computed)</label>' +
           '<div class="amount" style="font-size:22px;color:var(--amber);margin:4px 0" id="refundChargeDisplay">₹0</div>' +
           '<div class="small muted">Not refunded by the seller. Recorded separately under your chosen charge category.</div>' +
         '</div>' +
         '<div class="field" style="margin-top:10px"><label>Charge category</label>' +
-          selectHTML('chargeCategory', CATEGORIES.map(c => ({v:c, l:c})), chargeCat) +
+          selectHTML('chargeCategory', formCategories.map(c => ({v:c, l:c})), chargeCat) +
         '</div>' +
       '</div>' +
       field('Received into', selectHTML('account', ACCOUNTS, tx ? tx.account : 'bank')) +
@@ -1259,7 +1261,7 @@ function openModal(type, person, tx, tripId = ""){
       field('Person', personSelectHTML(pname)) +
       field('Purpose (e.g. hotel booking)', inputHTML('title', tx ? tx.title : '')) +
       field('Amount given (₹)', inputHTML('amount', tx ? tx.amount : '', {type:'number', min:'0.01', step:'0.01'})) +
-      field('Category', selectHTML('category', CATEGORIES.map(c => ({v:c, l:c})), cat)) +
+      field('Category', selectHTML('category', formCategories.map(c => ({v:c, l:c})), cat)) +
       field('Sent from', selectHTML('account', ACCOUNTS, tx ? tx.account : 'bank')) +
       field('Date given', inputHTML('date', tx ? tx.date : today(), {type:'date'})) +
       field('Expected return date', inputHTML('due', tx ? tx.due : '', {type:'date', required:false})) +
@@ -1297,7 +1299,7 @@ function openModal(type, person, tx, tripId = ""){
 
   if(type === 'expense') {
     setupSplitLogic(tx);
-    setupCategorySplitLogic(tx);
+    setupCategorySplitLogic(tx, tripId ? formCategories : MAIN_CATEGORIES);
     setupOwe();
   }
   if(type === 'refund')   setupRefundCharge();
@@ -1331,7 +1333,7 @@ function setupRefundCharge(){
   update();
 }
 
-function setupCategorySplitLogic(tx) {
+function setupCategorySplitLogic(tx, categories) {
   const catToggle = document.getElementById('catSplitToggle');
   const catSection = document.getElementById('catSplitSection');
   const standardWrap = document.getElementById('standardCatWrap');
@@ -1361,7 +1363,7 @@ function setupCategorySplitLogic(tx) {
     const row = document.createElement('div');
     row.innerHTML = `
       <div class="category-split-controls">
-        <select class="split-cat-name" aria-label="Category">${MAIN_CATEGORIES.map(c => `<option value="${c}" ${c === catName ? 'selected' : ''}>${c}</option>`).join('')}</select>
+        <select class="split-cat-name" aria-label="Category">${[...new Set([...categories, catName].filter(Boolean))].map(c => `<option value="${esc(c)}" ${c === catName ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
         <input type="number" class="split-cat-amt" aria-label="Category amount" placeholder="Amount" value="${esc(catAmt)}" min="0.01" step="0.01" required>
         <button type="button" class="btn red remove-cat-row" aria-label="Remove category" style="padding:0 12px">×</button>
       </div>
@@ -1743,7 +1745,7 @@ function onSubmit(e){
       data.tx.push(combined);
     }
 
-    if(trip) trip.transactions.push(combined.id);
+    if(trip && !oldTx) trip.transactions.push(combined.id);
     save();
     closeModal();
     document.getElementById('txSearch').value = '';
@@ -1814,7 +1816,7 @@ function onSubmit(e){
       alert('Repayment cannot exceed the outstanding amount for this person (' + fmt(Math.max(0, lent - ret)) + ').');
       return;
     }
-    if(trip && cents(amount) > tripBalance(trip, key)){
+    if(trip && cents(amount) > tripBalance(trip, key, editId)){
       alert('Repayment exceeds the amount this person owes for this trip.');
       return;
     }
@@ -1839,7 +1841,7 @@ function onSubmit(e){
 
   if(t.type === 'lent' || t.type === 'repayment') selectedPerson = t.person;
 
-  if(trip && ['expense','repayment'].includes(t.type)) trip.transactions.push(t.id);
+  if(trip && !oldTx && ['expense','repayment','refund'].includes(t.type)) trip.transactions.push(t.id);
   save();
   closeModal();
 
@@ -1860,7 +1862,7 @@ function editTx(id){
   const t = data.tx.find(x => x.id === id);
   if(!t) return;
   closeReceipt();
-  openModal(t.type, t.person || '', t);
+  openModal(t.type, t.person || '', t, (data.trips || []).find(trip => trip.transactions.includes(id))?.id);
 }
 function removeTx(id){
   if(!confirm('Delete this transaction? This cannot be undone.')) return;
@@ -1897,7 +1899,7 @@ function recordRefundFromExpense(id){
     account: t.account,
     date: today()
   };
-  openModal('refund', '', prefill);
+  openModal('refund', '', prefill, (data.trips || []).find(trip => trip.transactions.includes(id))?.id);
 }
 
 const PAGE_TITLES = {
@@ -1908,7 +1910,7 @@ const PAGE_TITLES = {
   trips:'Trip costs',
   analytics:'Understand your spending'
 };
-function tripSettlements(trip){
+function tripSettlements(trip, excludeId){
   const people = new Map();
   function add(person, amount, repaid = false){
     const name = (person || '').trim();
@@ -1920,14 +1922,14 @@ function tripSettlements(trip){
   }
   const ids = new Set(trip.transactions);
   for(const t of data.tx){
-    if(!ids.has(t.id)) continue;
+    if(!ids.has(t.id) || t.id === excludeId) continue;
     if(isCombinedExpense(t)) t.peopleSplits.forEach(p => add(p.name,p.amount));
     if(t.type === 'lent' || t.type === 'repayment') add(t.person,t.amount,t.type === 'repayment');
   }
   return people;
 }
-function tripBalance(trip, key){
-  const person = tripSettlements(trip).get(key);
+function tripBalance(trip, key, excludeId){
+  const person = tripSettlements(trip, excludeId).get(key);
   return person ? Math.max(0,person.owed-person.repaid) : 0;
 }
 function renderTripAnalytics(){
@@ -2000,7 +2002,13 @@ function renderTrips(){
   }
   const rows = (items, action) => items.map(t => `<div class="tx-row">
     <div style="flex:1"><strong>${esc(t.type === 'expense' && t.title ? t.title : txLabel(t))}</strong><div class="muted small">${esc(t.date)} · ${esc(t.type)} · ${fmt(t.amount)}</div></div>
-    <button class="btn" type="button" data-trip-action="${action}" data-trip-tx="${esc(t.id)}">${action === 'add' ? 'Assign' : 'Remove'}</button>
+    <div class="actions">
+      ${action === 'remove' ? `
+        <button class="btn" type="button" data-act="view" data-id="${esc(t.id)}">View</button>
+        <button class="btn" type="button" data-act="edit" data-id="${esc(t.id)}">Edit</button>
+        <button class="btn red" type="button" data-act="del" data-id="${esc(t.id)}">Delete</button>` : ''}
+      <button class="btn" type="button" data-trip-action="${action}" data-trip-tx="${esc(t.id)}">${action === 'add' ? 'Assign' : 'Unlink'}</button>
+    </div>
   </div>`).join('') || '<p class="muted">No transactions.</p>';
   panel.innerHTML = `<p class="muted">${esc(trip.start)} to ${esc(trip.end)}</p>
     <div class="grid stats">${[['Your trip cost',cost],['Paid upfront',paid],['Repayments assigned',repaid],['Still due back',due]].map(([label,value]) =>

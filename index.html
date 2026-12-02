@@ -280,6 +280,9 @@ function peopleSplitTotal(t){
   if(!isCombinedExpense(t)) return 0;
   return t.peopleSplits.reduce((s,p) => s + num(p.amount), 0);
 }
+function cents(value){
+  return Math.round((typeof value === 'number' && value < 0 ? value : num(value)) * 100);
+}
 function personalExpenseAmount(t){
   if(!t) return 0;
   if(t.type === 'refund') return -num(t.amount);
@@ -1612,7 +1615,6 @@ function onSubmit(e){
 
   /* ---- Split-with-people / category split: one combined transaction ---- */
   if(type === 'expense' && (o.splitToggle === 'on' || o.catSplitToggle === 'on')) {
-    const cents = value => Math.round(num(value) * 100);
     const amountCents = cents(amount);
     let categoryAllocations = [];
     const useCatSplit = o.catSplitToggle === 'on';

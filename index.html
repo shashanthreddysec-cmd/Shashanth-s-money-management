@@ -119,6 +119,7 @@ button,input,select,textarea{touch-action:manipulation}
 <button class="nav" data-page="transactions">▤ &nbsp; Transactions</button>
 <button class="nav" data-page="people">♙ &nbsp; People Owe Me</button>
 <button class="nav" data-page="accounts">▣ &nbsp; Accounts</button>
+<button class="nav" data-page="trips">◇ &nbsp; Trips</button>
 <button class="nav" data-page="analytics">▥ &nbsp; Analytics</button>
 <button class="nav cloud-nav" id="cloudSyncButton" data-act="cloud-sync" title="Sync cloud data">☁ <span class="cloud-state">Sync</span></button>
 <div class="sidefoot">Private by default · Stored on this device</div>
@@ -210,6 +211,17 @@ button,input,select,textarea{touch-action:manipulation}
 
 <section class="page" id="accounts"><div class="grid split"><div class="card"><h2>Account balances</h2><div class="field"><label>Bank opening balance (when you start tracking)</label><input type="number" id="openingBank" min="0" step=".01"></div><div class="field" style="margin-top:12px"><label>BHIM UPI Lite opening balance</label><input type="number" id="openingLite" min="0" step=".01"></div><div class="field" style="margin-top:12px"><label>Cash opening balance (optional)</label><input type="number" id="openingCash" min="0" step=".01"></div><div class="actions"><button class="btn primary" id="saveOpening">Save opening balances</button></div><p class="hint">Opening balances are your starting point. Enter them once, then record every movement. Transfers between your own accounts do not count as spending.</p></div><div class="card"><h2>Account rules</h2><p class="muted">• Bank and UPI Lite are tracked separately.</p><p class="muted">• A bank → UPI Lite transfer reduces one balance and increases the other.</p><p class="muted">• Internal transfers are excluded from total debited and personal spending.</p><p class="muted">• Cash tracking is optional.</p><p class="hint">This tracker does not connect to your bank or BHIM. Balances update from entries you record.</p></div></div></section>
 
+<section class="page" id="trips"><div class="card">
+<h2>Trips</h2>
+<form id="trip-create">
+<div class="field"><label>Trip name <input name="name" required maxlength="100" placeholder="Delhi–Manali"></label></div>
+<div class="field"><label>Start date <input type="date" name="start" required></label></div>
+<div class="field"><label>End date <input type="date" name="end" required></label></div>
+<button class="btn primary" type="submit">Create trip</button>
+<p id="trip-error" role="alert" class="red-t"></p>
+</form>
+<select id="trip-select" aria-label="Select a trip"></select>
+<div id="trip-details"></div></div></section>
 <section class="page" id="analytics"><div class="grid stats"><div class="card stat"><div class="label">Personal expenses</div><div class="amount red-t" id="anExpense">₹0</div></div><div class="card stat"><div class="label">Money lent</div><div class="amount" id="anLent">₹0</div></div><div class="card stat"><div class="label">Total debited</div><div class="amount purple-t" id="anDebit">₹0</div></div><div class="card stat"><div class="label">Outstanding</div><div class="amount green-t" id="anOwed">₹0</div></div></div><div class="grid split"><div class="card"><h2>Category breakdown</h2><div id="anCategories"></div></div><div class="card"><h2>Where your money went</h2><div id="anPeople"></div></div></div></section>
 </main></div>
 
@@ -431,7 +443,7 @@ async function cloudLoad(){
     const mergedTx = [...(cloud.tx || [])];
     const known = new Set(mergedTx.map(t => t.id));
     (local.tx || []).forEach(t => { if(!known.has(t.id)){ mergedTx.push(t); known.add(t.id); } });
-    data = Object.assign(fresh(), cloud, {tx: mergedTx});
+    data = Object.assign(fresh(), cloud, {tx: mergedTx, trips: Array.from(new Map([...(local.trips || []), ...(cloud.trips || [])].map(trip => [trip.id, trip])).values())});
     data.opening = Object.assign({}, local.opening || {}, cloud.opening || {});
     localStorage.setItem(KEY, JSON.stringify(data)); render(); await cloudSave(); setCloudStatus('Loaded and merged cloud data.');
   } else {
@@ -540,6 +552,7 @@ function txSubtitle(t){
 }
 
 function render(){
+  if(document.getElementById('trips').classList.contains('active')) renderTrips();
   const z = totals();
   const bank = balance('bank'), lite = balance('lite'), cash = balance('cash');
   setText('totalBalance', fmt(bank + lite + cash));
@@ -1865,9 +1878,93 @@ const PAGE_TITLES = {
   transactions:'Transaction history',
   people:'People who owe you',
   accounts:'Your accounts',
+  trips:'Trip costs',
   analytics:'Understand your spending'
 };
+function renderTrips(){
+  const trips = data.trips || [];
+  const select = document.getElementById('trip-select');
+  const selected = select.value;
+  select.innerHTML = trips.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+  if(trips.some(t => t.id === selected)) select.value = selected;
+  select.hidden = !trips.length;
+  const trip = trips.find(t => t.id === select.value);
+  const panel = document.getElementById('trip-details');
+  if(!trip){ panel.textContent = 'Create a trip to group your expenses.'; return; }
+
+  const assigned = new Set(trip.transactions);
+  const used = new Set(trips.filter(t => t !== trip).flatMap(t => t.transactions));
+  const linked = data.tx.filter(t => assigned.has(t.id)).sort(byDateDesc);
+  const available = data.tx.filter(t => ['expense','refund','repayment','lent'].includes(t.type) &&
+    !assigned.has(t.id) && !used.has(t.id)).sort(byDateDesc);
+  const inDates = t => t.date >= trip.start && t.date <= trip.end;
+  const suggested = available.filter(inDates);
+  const other = available.filter(t => !inDates(t));
+  let paid = 0, cost = 0, owed = 0, repaid = 0;
+  const categories = new Map();
+  for(const t of linked){
+    const personal = personalExpenseAmount(t);
+    cost += cents(personal);
+    if(t.type === 'expense' || t.type === 'lent') paid += cents(t.amount);
+    if(t.type === 'expense') owed += cents(t.amount) - cents(personal);
+    if(t.type === 'lent') owed += cents(t.amount);
+    if(t.type === 'repayment') repaid += cents(t.amount);
+    if(t.type !== 'expense' && t.type !== 'refund') continue;
+    const splits = t.type === 'expense' && t.splits?.length ? t.splits : [
+      {category:t.category || 'Other', amount:personal}
+    ];
+    for(const {category, amount} of splits)
+      categories.set(category, (categories.get(category) || 0) + cents(amount));
+  }
+  const rows = (items, action) => items.map(t => `<div class="tx-row">
+    <div style="flex:1"><strong>${esc(txLabel(t))}</strong><div class="muted small">${esc(t.date)} · ${esc(t.type)} · ${fmt(t.amount)}</div></div>
+    <button class="btn" type="button" data-trip-action="${action}" data-trip-tx="${esc(t.id)}">${action === 'add' ? 'Assign' : 'Remove'}</button>
+  </div>`).join('') || '<p class="muted">No transactions.</p>';
+  panel.innerHTML = `<p class="muted">${esc(trip.start)} to ${esc(trip.end)}</p>
+    <div class="grid stats">${[['Your trip cost',cost],['Paid upfront',paid],['Repayments assigned',repaid],['Still due back',Math.max(0,owed-repaid)]].map(([label,value]) =>
+      `<div class="card stat"><div class="label">${label}</div><div class="amount">${fmt(value/100)}</div></div>`).join('')}</div>
+    <h2>Your cost by category</h2>
+    ${Array.from(categories, ([name,value]) => `<div>${esc(name)} · ${fmt(value/100)}</div>`).join('') || '<p class="muted">Assign an expense to see the breakdown.</p>'}
+    <h2>Trip transactions</h2>
+    <button class="btn" type="button" data-open="expense">Record an expense</button>
+    ${rows(linked,'remove')}
+    <h2>Suggested from your trip dates</h2>${rows(suggested,'add')}
+    <details><summary>Find expenses or repayments outside the trip dates</summary>${rows(other,'add')}</details>`;
+}
+document.getElementById('trip-select').addEventListener('change', renderTrips);
+document.getElementById('trip-create').addEventListener('submit', event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const fields = new FormData(form);
+  const name = fields.get('name').trim();
+  const start = fields.get('start');
+  const end = fields.get('end');
+  if(!name || end < start){
+    document.getElementById('trip-error').textContent = 'Enter a trip name and an end date on or after the start date.';
+    return;
+  }
+  const trip = {id:uid(), name, start, end, transactions:[]};
+  (data.trips ||= []).push(trip);
+  save();
+  form.reset();
+  document.getElementById('trip-error').textContent = '';
+  renderTrips();
+  document.getElementById('trip-select').value = trip.id;
+  renderTrips();
+});
+document.getElementById('trip-details').addEventListener('click', event => {
+  const button = event.target.closest('[data-trip-action]');
+  if(!button) return;
+  const trip = (data.trips || []).find(t => t.id === document.getElementById('trip-select').value);
+  if(!trip) return;
+  const id = button.dataset.tripTx;
+  if(button.dataset.tripAction === 'remove') trip.transactions = trip.transactions.filter(tx => tx !== id);
+  else if(!data.trips.some(t => t.transactions.includes(id))) trip.transactions.push(id);
+  save();
+  renderTrips();
+});
 function goto(id){
+  if(id === 'trips') renderTrips();
   if(id !== 'transactions') currentCategoryFilter = null;
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === id));
   document.querySelectorAll('.nav').forEach(n => n.classList.toggle('active', n.dataset.page === id));

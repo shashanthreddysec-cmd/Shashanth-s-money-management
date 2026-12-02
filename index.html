@@ -248,6 +248,17 @@ button,input,select,textarea{touch-action:manipulation}
 <section class="page" id="analytics"><div class="grid stats"><div class="card stat"><div class="label">Personal expenses</div><div class="amount red-t" id="anExpense">₹0</div></div><div class="card stat"><div class="label">Money lent</div><div class="amount" id="anLent">₹0</div></div><div class="card stat"><div class="label">Total debited</div><div class="amount purple-t" id="anDebit">₹0</div></div><div class="card stat"><div class="label">Outstanding</div><div class="amount green-t" id="anOwed">₹0</div></div></div><div class="grid split"><div class="card"><h2>Category breakdown</h2><div id="anCategories"></div></div><div class="card"><h2>Where your money went</h2><div id="anPeople"></div></div></div><div class="card" style="margin-top:16px"><h2>Trip spending</h2><p class="muted small">Compare your personal spending after refunds. Assign expenses in Trips to include them here.</p><div class="label">Your total across all trips</div><div class="amount" id="analytics-trip-total">₹0</div><div id="analytics-trip-breakdown"></div></div></section>
 </main></div>
 
+<dialog id="pair-dialog" class="card" style="color:var(--text);width:min(480px,90vw)">
+<h2>Sync your devices</h2>
+<p>Enable sync on the device with your records first. Copy the private key and enter it on your other devices. Anyone with the key can access the records.</p>
+<label class="field">Private pairing key <input id="pair-key" autocomplete="off" spellcheck="false"></label>
+<p id="pair-status" role="status" class="muted"></p>
+<div class="actions">
+<button type="button" id="pair-enable" class="btn primary">Enable sync</button>
+<button type="button" id="pair-connect" class="btn">Connect device</button>
+<button type="button" id="pair-refresh" class="btn" hidden>Sync now</button>
+<form method="dialog"><button class="btn">Close</button></form>
+</div></dialog>
 <div class="modal" id="modal"><div class="modalbox"><div class="modalhead"><h2 id="modalTitle">Add transaction</h2><button class="close" id="closeModal">×</button></div><form id="entryForm"><input type="hidden" name="editId" id="editId" value=""><div class="formgrid" id="formFields"></div><div class="actions"><button class="btn primary" type="submit">Save transaction</button><button class="btn" type="button" id="cancelModal">Cancel</button></div><div class="hint" id="formHint"></div></form></div></div>
 
 <div class="modal" id="receiptModal">
@@ -273,8 +284,6 @@ let currentCategoryFilter = null;
 let selectedChartMonth = null;
 const cloudClient = window.SUPABASE_CONFIG && window.supabase
   ? window.supabase.createClient(window.SUPABASE_CONFIG.url, window.SUPABASE_CONFIG.anonKey) : null;
-const PUBLIC_SYNC_ID = '00000000-0000-0000-0000-000000000001';
-let cloudSyncing = false;
 
 function fresh(){ return {version:2, opening:{bank:0,lite:0,cash:0}, tx:[]}; }
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
@@ -459,41 +468,123 @@ function load(){
   }
   return d;
 }
+const pairingStorageKey = KEY + ':pairing';
+let pairing = null;
+try { pairing = JSON.parse(localStorage.getItem(pairingStorageKey) || 'null'); } catch {}
+let cloudSyncing = false;
+
 function setCloudStatus(message, error=false){
-  const el = document.getElementById('cloudSyncButton');
-  if(el){ el.title = message; el.style.color = error ? 'var(--red)' : ''; }
+  const button = document.getElementById('cloudSyncButton');
+  button.title = message;
+  button.style.color = error ? 'var(--red)' : '';
+  setText('pair-status', message);
 }
-async function cloudSave(){
-  if(!cloudClient || cloudSyncing) return;
+function storePairing(){
+  localStorage.setItem(pairingStorageKey, JSON.stringify(pairing));
+}
+async function exchangePair(key, expected, snapshot){
+  if(!cloudClient) throw new Error('Cloud sync is not configured.');
+  const {data: result,error} = await cloudClient.rpc('money_pair_exchange',{
+    pair_key:key, expected:expected ?? null, snapshot:snapshot ?? null
+  });
+  if(error) throw new Error(error.message);
+  return result;
+}
+async function syncPair(){
+  if(!pairing || cloudSyncing) return;
   cloudSyncing = true;
-  const {error} = await cloudClient.from('money_data').upsert({user_id:PUBLIC_SYNC_ID,payload:data,updated_at:new Date().toISOString()});
-  cloudSyncing = false;
-  if(error) setCloudStatus('Cloud sync failed: ' + error.message, true);
-  else setCloudStatus('Saved to cloud just now.');
-}
-async function cloudLoad(){
-  if(!cloudClient) return;
-  setCloudStatus('Loading shared cloud data…');
-  const {data:row,error} = await cloudClient.from('money_data').select('payload').eq('user_id',PUBLIC_SYNC_ID).maybeSingle();
-  if(error){ setCloudStatus('Cloud load failed: ' + error.message, true); return; }
-  if(row && row.payload){
-    const local = data || fresh();
-    const cloud = row.payload;
-    const mergedTx = [...(cloud.tx || [])];
-    const known = new Set(mergedTx.map(t => t.id));
-    (local.tx || []).forEach(t => { if(!known.has(t.id)){ mergedTx.push(t); known.add(t.id); } });
-    data = Object.assign(fresh(), cloud, {tx: mergedTx, trips: Array.from(new Map([...(local.trips || []), ...(cloud.trips || [])].map(trip => [trip.id, trip])).values())});
-    data.opening = Object.assign({}, local.opening || {}, cloud.opening || {});
-    localStorage.setItem(KEY, JSON.stringify(data)); render(); await cloudSave(); setCloudStatus('Loaded and merged cloud data.');
-  } else {
-    await cloudSave();
+  try {
+    if(pairing.dirty){
+      const serialized = JSON.stringify(data);
+      const result = await exchangePair(pairing.key,pairing.revision,JSON.parse(serialized));
+      if(result?.conflict) throw new Error('Another device changed the data. Your local copy is intact. Export a full backup before reconciling it.');
+      if(!result?.revision) throw new Error('The server did not confirm the save.');
+      pairing.revision = result.revision;
+      pairing.dirty = serialized !== JSON.stringify(data);
+      storePairing();
+    } else {
+      const result = await exchangePair(pairing.key);
+      if(!result?.payload) throw new Error('The paired backup could not be found.');
+      if(!pairing.dirty && result.revision > pairing.revision){
+        localStorage.setItem(KEY, JSON.stringify(result.payload));
+        data = load();
+        pairing.revision = result.revision;
+        storePairing();
+        render();
+      }
+    }
+    setCloudStatus('Paired · Sync is up to date.');
+  } catch(error) {
+    setCloudStatus(error.message, true);
+  } finally {
+    cloudSyncing = false;
   }
 }
-async function initCloud(){
-  if(!cloudClient){ setCloudStatus('Cloud sync is not configured.'); return; }
-  await cloudLoad();
+function save(){
+  localStorage.setItem(KEY, JSON.stringify(data));
+  if(pairing){
+    pairing.dirty = true;
+    storePairing();
+    void syncPair();
+  }
 }
-function save(){ localStorage.setItem(KEY, JSON.stringify(data)); cloudSave(); }
+function openPairing(){
+  document.getElementById('pair-key').value = pairing?.key || '';
+  document.getElementById('pair-key').readOnly = Boolean(pairing);
+  document.getElementById('pair-enable').hidden = Boolean(pairing);
+  document.getElementById('pair-connect').hidden = Boolean(pairing);
+  document.getElementById('pair-refresh').hidden = !pairing;
+  document.getElementById('pair-dialog').showModal();
+}
+async function pairDevice(create){
+  if(cloudSyncing || pairing) return;
+  const field = document.getElementById('pair-key');
+  const key = create ? Array.from(crypto.getRandomValues(new Uint8Array(32)),byte => byte.toString(16).padStart(2,'0')).join('') : field.value.trim().toLowerCase();
+  if(!/^[0-9a-f]{64}$/.test(key)){
+    setCloudStatus('Enter the private pairing key from your first device.', true);
+    return;
+  }
+  const hasLocalData = () => data.tx.length || data.trips?.length || Object.values(data.opening).some(Number);
+  if(!create && hasLocalData()){
+    setCloudStatus('This device has existing data. Start sync here if it holds your records, or pair from a fresh browser profile.', true);
+    return;
+  }
+  cloudSyncing = true;
+  try {
+    const serialized = JSON.stringify(data);
+    const result = await (create ? exchangePair(key,0,JSON.parse(serialized)) : exchangePair(key));
+    if(!result?.revision || (!create && !result.payload)) throw new Error(create ? 'Could not create the private backup.' : 'Pairing key not found.');
+    if(!create){
+      if(hasLocalData()) throw new Error('Local records changed during pairing. Your data is intact.');
+      localStorage.setItem(KEY, JSON.stringify(result.payload));
+      data = load();
+      render();
+    }
+    pairing = {key,revision:result.revision,dirty:create && serialized !== JSON.stringify(data)};
+    storePairing();
+    field.value = key;
+    field.readOnly = true;
+    document.getElementById('pair-enable').hidden = true;
+    document.getElementById('pair-connect').hidden = true;
+    document.getElementById('pair-refresh').hidden = false;
+    setCloudStatus('Paired · Keep your key private.');
+  } catch(error) {
+    setCloudStatus(error.message,true);
+  } finally {
+    cloudSyncing = false;
+    if(pairing?.dirty) void syncPair();
+  }
+}
+function initCloud(){
+  document.getElementById('pair-enable').onclick = () => pairDevice(true);
+  document.getElementById('pair-connect').onclick = () => pairDevice(false);
+  document.getElementById('pair-refresh').onclick = syncPair;
+  if(pairing) void syncPair();
+  else setCloudStatus('Open Sync to pair your devices.');
+  window.addEventListener('focus',syncPair);
+  window.addEventListener('online',syncPair);
+  setInterval(() => { if(!document.hidden) void syncPair(); },15000);
+}
 
 function balance(acct){
   let b = num(data.opening[acct]);
@@ -2203,7 +2294,7 @@ document.addEventListener('click', e => {
 
   const act = el.dataset.act;
 
-  if(act === 'cloud-sync'){ cloudLoad(); return; }
+  if(act === 'cloud-sync'){ openPairing(); return; }
   if(act === 'view'){ openReceipt(el.dataset.id); return; }
   if(act === 'close-receipt'){ closeReceipt(); return; }
   if(act === 'record-refund'){ recordRefundFromExpense(el.dataset.id); return; }

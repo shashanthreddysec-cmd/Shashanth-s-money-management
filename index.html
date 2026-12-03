@@ -254,8 +254,8 @@ button,input,select,textarea{touch-action:manipulation}
 <label class="field">Private pairing key <input id="pair-key" autocomplete="off" spellcheck="false"></label>
 <p id="pair-status" role="status" class="muted"></p>
 <div class="actions">
-<button type="button" id="pair-enable" class="btn primary">Enable sync</button>
-<button type="button" id="pair-connect" class="btn">Connect device</button>
+<button type="button" id="pair-enable" class="btn primary">Upload current data</button>
+<button type="button" id="pair-connect" class="btn">Load data on this device</button>
 <button type="button" id="pair-refresh" class="btn" hidden>Sync now</button>
 <form method="dialog"><button class="btn">Close</button></form>
 </div></dialog>
@@ -567,7 +567,7 @@ async function pairDevice(create){
     document.getElementById('pair-enable').hidden = true;
     document.getElementById('pair-connect').hidden = true;
     document.getElementById('pair-refresh').hidden = false;
-    setCloudStatus('Paired · Keep your key private.');
+    setCloudStatus(create ? 'Stored online in Supabase · Keep your key private.' : 'Loaded from Supabase · Sync is active.');
   } catch(error) {
     setCloudStatus(error.message,true);
   } finally {

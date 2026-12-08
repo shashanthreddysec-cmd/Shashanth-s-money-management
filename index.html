@@ -178,7 +178,7 @@ button,input,select,textarea{touch-action:manipulation}
 </div>
 <div class="grid bottom">
 <div class="card"><div class="section-title category-chart-title"><h2>Spending by category</h2><div class="category-period-controls"><span class="muted small" id="categoryPeriod">All months</span><button type="button" class="category-reset" data-act="clear-month" id="clearChartMonth" hidden>All months</button></div></div><div id="categoryBreakdown" aria-live="polite"></div></div>
-<div class="card"><div class="section-title"><h2>Money movement</h2><span class="muted small">Recent months</span></div><div class="chartbars" id="moneyChart"></div></div>
+<div class="card"><div class="section-title"><h2>Monthly debits</h2><span class="muted small">Recent months</span></div><div class="chartbars" id="moneyChart"></div></div>
 <div class="card"><div class="section-title"><h2>Quick actions</h2></div><div class="quick"><button data-open="expense">＋ &nbsp; Add personal expense</button><button data-open="income">↙ &nbsp; Add income</button><button data-open="lent">♙ &nbsp; Lend money to someone</button><button data-open="refund">↩ &nbsp; Record a refund</button><button data-open="transfer">⇄ &nbsp; Transfer accounts</button></div></div>
 </div>
 <div class="grid" style="margin-top:16px"><div class="card"><div class="section-title"><h2>Money received by source</h2><span class="muted small">People &amp; organisations</span></div><div id="sourceBreakdown"></div></div></div>
@@ -648,7 +648,7 @@ function totals(){
   });
   const netExpense = expense - refund;
   const owed = people().reduce((s,p) => s + p.owed, 0);
-  return {expense: netExpense, lent:lent, income:income, returned:returned, owed:owed, debit: netExpense + lent};
+  return {expense: netExpense, lent:lent, income:income, returned:returned, owed:owed, debit: expense + lent};
 }
 
 function sources(){
@@ -782,7 +782,7 @@ function categoryHTML(id, month = null){
   const m = {};
   data.tx.forEach(t => {
     if(month && String(t.date).slice(0, 7) !== month) return;
-    if(t.type === 'refund'){ applyRefundToCategories(m, t); return; }
+    if(!month && t.type === 'refund'){ applyRefundToCategories(m, t); return; }
     if(t.type !== 'expense') return;
 
     if(isCombinedExpense(t)){
@@ -824,21 +824,25 @@ function sourceHTML(id){
   ).join('') || '<div class="empty">Money you receive will show up here by source.</div>');
 }
 
+function isDebit(t){
+  return t.type === 'expense' || t.type === 'lent';
+}
+
 function chart(){
   const months = [];
   const now = new Date();
   for(let i = 5; i >= 0; i--){
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const key = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
-    const spent = data.tx.filter(t => String(t.date).startsWith(key) && (t.type === 'expense' || t.type === 'lent' || t.type === 'refund'))
-                          .reduce((s,t) => s + (t.type === 'refund' ? -num(t.amount) : num(t.amount)), 0);
+    const spent = data.tx.filter(t => String(t.date).slice(0, 7) === key && isDebit(t))
+                          .reduce((sum, t) => sum + num(t.amount), 0);
     months.push({key: key, label: d.toLocaleString('en', {month:'short'}), spent: spent});
   }
   const max = Math.max(1, ...months.map(m => m.spent));
   setHTML('moneyChart', months.map(m =>
     '<button type="button" class="chartcol" data-act="filter-month" data-month="' + m.key + '" aria-pressed="' + (selectedChartMonth === m.key) + '" aria-label="' + esc(monthLabel(m.key)) + ': ' + esc(fmt(m.spent)) + '. Filter categories" title="' + esc(monthLabel(m.key)) + ' — click to filter categories">' +
     '<span class="chartbar" style="height:' + Math.max(0, m.spent / max * 125) + 'px"></span>' +
-    m.label + '<span class="chart-month-total">' + (m.spent ? Math.round(m.spent) : '—') + '</span></button>'
+    m.label + '<span class="chart-month-total">' + (m.spent ? fmt(m.spent) : '—') + '</span></button>'
   ).join(''));
 }
 
@@ -871,7 +875,7 @@ function filteredTx(tripNames = tripNamesByTransaction()){
     }
 
     if (type === 'debit') {
-      if (t.type !== 'expense' && t.type !== 'lent' && t.type !== 'refund') return false;
+      if (!isDebit(t)) return false;
     } else if (type === 'credit') {
       if (t.type !== 'income' && t.type !== 'repayment' && t.type !== 'refund') return false;
     } else if (type === 'expense') {
@@ -990,7 +994,6 @@ function renderTxStats() {
   } else if (type === 'debit') {
     title = "Total Debits (Category & Person)";
     txs.forEach(t => {
-      if(t.type === 'refund'){ applyRefundToCategories(groups, t); return; }
       if(t.type === 'expense'){
         if(isCombinedExpense(t)){
           const k = 'Split · ' + t.peopleSplits.length + ' ' + (t.peopleSplits.length === 1 ? 'person' : 'people');
@@ -2283,8 +2286,8 @@ document.addEventListener('click', e => {
     goto('transactions');
     document.getElementById('txSearch').value = '';
     document.getElementById('txAccount').value = '';
-    document.getElementById('txType').value = '';
     const month = el.dataset.month || '';
+    document.getElementById('txType').value = month ? 'debit' : '';
     const [year, monthNumber] = month.split('-').map(Number);
     document.getElementById('txFrom').value = month ? formatDate(month + '-01') : '';
     document.getElementById('txTo').value = month ? formatDate(month + '-' + new Date(year, monthNumber, 0).getDate()) : '';

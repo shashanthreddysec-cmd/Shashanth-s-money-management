@@ -126,62 +126,128 @@ button,input,select,textarea{touch-action:manipulation}
 @media(prefers-reduced-motion:reduce){#analytics.active .trip-spend-row,#analytics.active .trip-spend-track span{animation:none}}
 .tx-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .tx-trip-badge{display:inline-block;max-width:100%;overflow-wrap:anywhere;padding:2px 8px;border:1px solid #4b4380;border-radius:999px;background:#262045;color:#d9d0ff;font-size:11px;font-weight:650}
+/* Responsive dashboard and expense sheet */
+:root{--surface:#181b2b;--accent-ink:#fff}
+body{background:var(--bg)}
+.main{margin:0 auto;min-width:0}
+.money-hero{grid-template-columns:1.25fr 1fr 1fr}
+.money-hero .amount{display:block;font-size:clamp(24px,3vw,39px);line-height:1.12}
+.metric{text-align:left;color:var(--text)}
+.wallets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;color:var(--muted);margin-top:14px;font-size:12px}
+.wallets b{display:block;color:var(--text);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.money-charts{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);margin-top:16px}
+.money-review{margin-top:16px}
+.money-review .section-title{gap:8px;flex-wrap:wrap}
+.money-review .section-title h2{margin-right:auto}
+.money-review table{min-width:560px}
+.money-review th:last-child,.money-review td:last-child{text-align:right;white-space:nowrap}
+.category-link{display:block;width:100%;margin:10px 0;padding:6px;background:transparent;color:var(--text);text-align:left;border-radius:8px}
+.category-link[aria-pressed="true"]{outline:1px solid var(--purple)}
+.review-row{cursor:pointer}
+.review-link{padding:0;background:transparent;color:var(--text);text-align:left}
+.review-link .tx-trip-badge{margin-left:6px}
+.review-row td{font-variant-numeric:tabular-nums}
+.review-table{display:block}.review-list,.phone-tabs{display:none}
+.filter-chip{border:1px solid var(--line);border-radius:999px;padding:5px 9px;color:var(--muted);font-size:12px}
+.add-menu{position:relative;z-index:4}
+.add-menu summary{list-style:none;cursor:pointer;color:var(--accent-ink)}
+.add-menu summary::-webkit-details-marker{display:none}
+.add-menu .quick{position:absolute;right:0;top:calc(100% + 8px);width:220px}
+.chartbars{height:185px}.chart-month-total{font-size:clamp(10px,1.05vw,13px);font-variant-numeric:tabular-nums}
+.chartcol[aria-pressed="true"] .chartbar{background:#a47aff}
+.plan-dialog{width:min(460px,calc(100vw - 32px));color:var(--text)}
+.plan-dialog::backdrop{background:#090d1bb8}
+.plan-dialog .field{margin:10px 0}
+.pg-line,.trip-card{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+#pgSummary{margin-bottom:10px}
+.trip-selector{display:none}
+.trip-cards{display:grid;gap:8px;margin-top:16px}
+.trip-card{width:100%;text-align:left;color:var(--text);background:var(--panel);padding:12px;border:1px solid var(--line);border-radius:10px}
+.trip-card[aria-pressed="true"]{border-color:var(--purple)}
+.preset-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.preset-bar .btn{font-size:12px}
+.account-picker{display:flex;gap:7px}
+.account-picker label{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;border:1px solid var(--line);border-radius:10px;min-height:44px}
+.account-picker label:has(input:checked){background:var(--purple);color:var(--accent-ink)}
+.account-picker input{width:auto;min-height:0;accent-color:var(--purple)}
+#entryForm [name=amount]{font-size:26px;font-weight:750}
+@media(min-width:721px) and (max-width:980px){.app{grid-template-columns:165px minmax(0,1fr)}.main{padding:20px}.money-hero{grid-template-columns:1fr 1fr}.money-hero .balance{grid-column:1/-1}.money-charts{grid-template-columns:1fr}}
+@media(max-width:720px){
+  :root{--bg:#f6f4ee;--panel:#fffdf7;--panel2:#f0f3ea;--line:#d4dacf;--text:#192824;--muted:#53635a;--purple:#225640;--green:#216247;--red:#9d3443;--blue:#22576a}
+  .side{display:none}.main{padding-inline:16px}
+  .phone-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;position:fixed;inset:auto 0 0;z-index:4;padding:7px 10px calc(7px + env(safe-area-inset-bottom));background:#fbfaf5f5;backdrop-filter:blur(16px);border-top:1px solid var(--line)}
+  .phone-tabs .nav{display:grid;justify-items:center;color:var(--muted)}
+  .phone-tabs .nav span{font-size:20px;line-height:1}
+  .phone-tabs .nav.active{background:#e4eee3;color:#164733}
+  .phone-add{justify-self:center;width:48px;height:48px;border-radius:50%;background:#174835;color:#fff;font-size:29px;line-height:1}
+  .top{align-items:center}.top h1{font-size:29px}
+  .card,.modalbox,.modalhead,.modal .actions{background:var(--panel);box-shadow:none}
+  .btn,.quick button,.category-reset,.icon-btn:hover{background:#e9eee5;color:var(--text)}
+  .btn.primary{background:#174835;color:#fff}
+  input,select,textarea{font-size:16px;background:#f8faf5}
+  .money-hero{grid-template-columns:1fr 1fr;gap:9px}
+  .money-hero .balance{grid-column:1/-1;color:white;background:#173e31;border-color:#173e31}
+  .money-hero .balance .label,.money-hero .wallets,.money-hero .wallets b{color:#e9f3e7}
+  .money-hero .metric .amount{font-size:24px}
+  #dashboard.active{display:flex;flex-direction:column}
+  .money-review{order:1}.money-charts{order:2;grid-template-columns:1fr}.money-plans{order:3}#dashboard>.split:last-child{order:4}
+  .review-table{display:none}.review-list{display:block}
+  .review-list .tx-row{color:var(--text);background:none;text-align:left;width:100%}
+  .chartbar,.chartcol[aria-pressed="true"] .chartbar,.bar span{background:#39715a}
+  .category-period-controls .category-reset{color:var(--text)}
+  .modal .actions{position:static;margin:14px 0 0;padding:12px 0 0}
+  .modalbox::before{content:"";display:block;width:35px;height:4px;background:#bdc6ba;border-radius:4px;margin:-6px auto 10px}
+  .tx-trip-badge{color:#214d37;background:#e1eee2;border-color:#cadccc}
+  .purple-t{color:var(--purple)}
+  #catSplitSection,#splitSection,#refundChargeWrap{background:var(--panel2)!important}
+  .chart-month-total{font-size:10px;letter-spacing:-.15px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style></head>
 <body>
 <div class="app">
 <aside class="side">
-<div class="brand"><img class="brand-logo" src="assets/money-logo.png" alt="">Shashanth Reddy<span>.</span><small>MONEY MANAGEMENT</small></div>
-<button class="nav active" data-page="dashboard">▦ &nbsp; Overview</button>
+<div class="brand"><img class="brand-logo" src="assets/money-logo.png" alt="">Money</div>
+<button class="nav active" data-page="dashboard">▦ &nbsp; Dashboard</button>
 <button class="nav" data-page="transactions">▤ &nbsp; Transactions</button>
 <button class="nav" data-page="people">♙ &nbsp; People Owe Me</button>
 <button class="nav" data-page="accounts">▣ &nbsp; Accounts</button>
 <button class="nav" data-page="trips">◇ &nbsp; Trips</button>
 <button class="nav" data-page="analytics">▥ &nbsp; Analytics</button>
+<button class="nav" data-page="settings">⚙ &nbsp; Settings</button>
 <button class="nav cloud-nav" id="cloudSyncButton" data-act="cloud-sync" title="Pair this device and sync your data">⇄ <span class="cloud-state">Pair devices</span></button>
 <div class="sidefoot">Private by default · Stored on this device</div>
 </aside>
+<nav class="phone-tabs" aria-label="Mobile navigation">
+<button class="nav active" data-page="dashboard"><span aria-hidden="true">⌂</span>Home</button>
+<button class="nav" data-page="transactions"><span aria-hidden="true">▤</span>Activity</button>
+<button class="phone-add" data-open="expense" aria-label="Add expense">+</button>
+<button class="nav" data-page="trips"><span aria-hidden="true">◇</span>Trips</button>
+<button class="nav" data-page="settings"><span aria-hidden="true">⚙</span>Settings</button>
+</nav>
 <main class="main">
-<header class="top"><div><div class="muted small">PERSONAL FINANCE</div><h1 id="pageTitle">Your money, clearly.</h1></div><div class="actions"><button class="btn" id="exportBtn">↓ Export CSV</button><button class="btn" id="backupBtn">↓ Full backup</button></div></header>
+<header class="top"><h1 id="pageTitle">Dashboard</h1><details class="add-menu"><summary class="btn primary">＋ Add transaction</summary><div class="card quick"><button data-open="expense">Add expense</button><button data-open="income">Add money</button><button data-open="lent">Lend money</button><button data-open="refund">Record refund</button><button data-open="transfer">Transfer accounts</button></div></details></header>
 
 <section class="page active" id="dashboard">
-<div class="grid hero-grid">
-<div class="card balance"><div class="label">TOTAL AVAILABLE MONEY</div><div class="amount" id="totalBalance">₹0</div><div class="muted small">Bank + UPI Lite + cash balances</div><div class="actions"><button class="btn primary" data-open="expense">− Add expense</button><button class="btn green" data-open="income">＋ Add money</button><button class="btn" data-open="lent">↗ Lend money</button></div></div>
-<div class="card"><div class="label">Bank account</div><div class="amount" id="bankBalance">₹0</div><div class="muted small">Main account</div></div>
-<div class="card"><div class="label">BHIM UPI Lite</div><div class="amount" id="liteBalance">₹0</div><div class="muted small">Wallet balance</div></div>
-<div class="card"><div class="label">Cash in hand</div><div class="amount" id="cashBalance">₹0</div><div class="muted small">Physical cash</div></div>
+<div class="grid money-hero">
+<div class="card balance"><div class="label">Available balance</div><div class="amount" id="totalBalance">₹0</div>
+<div class="wallets"><div>Cash<b id="cashBalance">₹0</b></div><div>BHIM<b id="liteBalance">₹0</b></div><div>Bank<b id="bankBalance">₹0</b></div></div></div>
+<button type="button" class="card metric" id="monthDebitCard" data-act="select-current-month"><span class="label">Net debits this month</span><strong class="amount" id="monthDebit">₹0</strong></button>
+<div class="card metric"><span class="label">Money received this month</span><strong class="amount green-t" id="monthReceived">₹0</strong></div>
 </div>
-<div class="grid stats">
-<div class="card stat stat-clickable" data-filter="expense">
-    <div class="label">Personal spending</div>
-    <div class="amount red-t" id="personalSpent">₹0</div>
-    <div class="small muted">Expenses recorded ↗</div>
+<div class="grid money-charts">
+<div class="card"><div class="section-title"><h2>Net monthly debits</h2><span class="muted small">Recent months</span></div><div class="chartbars" id="moneyChart"></div></div>
+<div class="card"><div class="section-title category-chart-title"><h2>Spending by category</h2><div class="category-period-controls"><span class="muted small" id="categoryPeriod">All months</span><button type="button" class="category-reset" data-act="clear-month" id="clearChartMonth" hidden>All months</button></div></div><div id="categoryBreakdown" aria-live="polite"></div></div>
 </div>
-<div class="card stat stat-clickable" data-page="people">
-    <div class="label">People owe you</div>
-    <div class="amount green-t" id="owedTotal">₹0</div>
-    <div class="small muted">Outstanding amount ↗</div>
-</div>
-<div class="card stat stat-clickable" data-filter="debit">
-    <div class="label">Total money debited</div>
-    <div class="amount purple-t" id="totalDebited">₹0</div>
-    <div class="small muted">Personal + lent ↗</div>
-</div>
-<div class="card stat stat-clickable" data-filter="credit">
-    <div class="label">Money received</div>
-    <div class="amount green-t" id="incomeTotal">₹0</div>
-    <div class="small muted">Income & repayments ↗</div>
-</div>
+<div class="card money-review" id="moneyReview"><div class="section-title"><h2 id="reviewTitle">Transactions</h2><span id="reviewPeriod" class="filter-chip"></span><button type="button" class="btn" data-act="review-all">View all</button></div><div id="recentTx"></div></div>
+<div class="grid split money-plans">
+<div class="card"><div class="section-title"><h2>Safe to spend</h2><button type="button" class="btn" data-act="edit-plan">Edit plan</button></div><div class="amount" id="safeAmount">₹0</div><p class="muted" id="safeDetails"></p></div>
+<div class="card"><div class="section-title"><h2>PG this month</h2><button type="button" class="btn" data-act="repeat-rent">Repeat last month</button></div><div id="pgSummary"></div><button type="button" class="btn" data-preset="rent">Record rent payment</button></div>
 </div>
 <div class="grid split">
-<div class="card"><div class="section-title"><h2>People who owe you</h2><button class="btn" data-goto="people">View all →</button></div><div id="dashboardPeople"></div></div>
-<div class="card"><div class="section-title"><h2>Recent transactions</h2><button class="btn" data-goto="transactions">View all →</button></div><div id="recentTx"></div></div>
+<div class="card"><div class="section-title"><h2>People who owe you</h2><button class="btn" data-goto="people">View all</button></div><div id="dashboardPeople"></div></div>
+<div class="card"><div class="section-title"><h2>Money received by source</h2></div><div id="sourceBreakdown"></div></div>
 </div>
-<div class="grid bottom">
-<div class="card"><div class="section-title category-chart-title"><h2>Spending by category</h2><div class="category-period-controls"><span class="muted small" id="categoryPeriod">All months</span><button type="button" class="category-reset" data-act="clear-month" id="clearChartMonth" hidden>All months</button></div></div><div id="categoryBreakdown" aria-live="polite"></div></div>
-<div class="card"><div class="section-title"><h2>Net monthly debits</h2><span class="muted small">Recent months</span></div><div class="chartbars" id="moneyChart"></div></div>
-<div class="card"><div class="section-title"><h2>Quick actions</h2></div><div class="quick"><button data-open="expense">＋ &nbsp; Add personal expense</button><button data-open="income">↙ &nbsp; Add income</button><button data-open="lent">♙ &nbsp; Lend money to someone</button><button data-open="refund">↩ &nbsp; Record a refund</button><button data-open="transfer">⇄ &nbsp; Transfer accounts</button></div></div>
-</div>
-<div class="grid" style="margin-top:16px"><div class="card"><div class="section-title"><h2>Money received by source</h2><span class="muted small">People &amp; organisations</span></div><div id="sourceBreakdown"></div></div></div>
 </section>
 
 <section class="page" id="transactions">
@@ -243,10 +309,24 @@ button,input,select,textarea{touch-action:manipulation}
 <div class="field"><label>Personal budget (₹, optional) <input type="number" name="budget" min="0" step="0.01"></label></div>
 <p id="trip-error" role="alert" class="red-t"></p>
 </form>
-<select id="trip-select" aria-label="Select a trip"></select>
+<select id="trip-select" aria-label="Select a trip" class="trip-selector"></select><div id="tripCards" class="trip-cards"></div>
 <div id="trip-save-status" role="status"></div><div id="trip-details"></div></div></section>
 <section class="page" id="analytics"><div class="grid stats"><div class="card stat"><div class="label">Personal expenses</div><div class="amount red-t" id="anExpense">₹0</div></div><div class="card stat"><div class="label">Money lent</div><div class="amount" id="anLent">₹0</div></div><div class="card stat"><div class="label">Total debited</div><div class="amount purple-t" id="anDebit">₹0</div></div><div class="card stat"><div class="label">Outstanding</div><div class="amount green-t" id="anOwed">₹0</div></div></div><div class="grid split"><div class="card"><h2>Category breakdown</h2><div id="anCategories"></div></div><div class="card"><h2>Where your money went</h2><div id="anPeople"></div></div></div><div class="card" style="margin-top:16px"><h2>Trip spending</h2><p class="muted small">Compare your personal spending after refunds. Assign expenses in Trips to include them here.</p><div class="label">Your total across all trips</div><div class="amount" id="analytics-trip-total">₹0</div><div id="analytics-trip-breakdown"></div></div></section>
+<section class="page" id="settings"><div class="card"><h2>Settings</h2><div class="quick">
+<button data-goto="accounts">Accounts</button><button data-goto="people">People</button><button data-goto="analytics">Analytics</button><button data-act="cloud-sync">Sync your devices</button><button id="exportBtn">Download transactions CSV</button><button id="backupBtn">Download full backup</button>
+</div></div></section>
 </main></div>
+<dialog class="card plan-dialog" id="planDialog">
+<form id="spendingPlan">
+<h2>Safe-to-spend plan</h2>
+<label class="field">Upcoming PG rent (₹)<input name="rent" type="number" min="0" step=".01"></label>
+<label class="field">Next rent due date<input name="due" placeholder="DD-MM-YY" inputmode="numeric" maxlength="8" required></label>
+<label class="field">Upcoming bills to set aside (₹)<input name="bills" type="number" min="0" step=".01"></label>
+<label class="field">Trip money to set aside (₹)<input name="trip" type="number" min="0" step=".01"></label>
+<p class="muted small">Update the due date and reserves when your next rent cycle starts.</p>
+<button class="btn primary" type="submit">Save plan</button>
+<button class="btn" type="button" data-act="close-plan">Cancel</button>
+</form></dialog>
 
 <dialog id="pair-dialog" class="card" style="color:var(--text);width:min(480px,90vw)">
 <h2>Sync your devices</h2>
@@ -273,7 +353,7 @@ button,input,select,textarea{touch-action:manipulation}
 <script>
 const KEY = 'mymoney_v1';
 // Added specific categories for transfers
-const MAIN_CATEGORIES = ['Food','Shopping','Travel','Clothing','Personal care','Education','Bills','Entertainment','Health','Gifts','Delivery','Fees','Owe People','Other'];
+const MAIN_CATEGORIES = ['Food','Shopping','Travel','Clothing','Personal care','Education','Bills','Entertainment','Health','Gifts','Delivery','Fees','PG rent','PG food','PG transport','Laundry','Owe People','Other'];
 const TRIP_CATEGORIES = ['Stay','Food','Transport','Activities','Shopping','Fees','Other'];
 const CATEGORIES = [...MAIN_CATEGORIES, 'UPI Lite Wallet', 'Converted into cash'];
 const ACCOUNTS = [{v:'bank',l:'Bank account'},{v:'lite',l:'BHIM UPI Lite'},{v:'cash',l:'Cash'}];
@@ -281,7 +361,8 @@ const ACCOUNTS = [{v:'bank',l:'Bank account'},{v:'lite',l:'BHIM UPI Lite'},{v:'c
 let data = load();
 let selectedPerson = null;
 let currentCategoryFilter = null;
-let selectedChartMonth = null;
+let selectedChartMonth = matchMedia('(max-width:720px)').matches ? null : today().slice(0,7);
+let reviewCategory = '';
 const cloudClient = window.SUPABASE_CONFIG && window.supabase
   ? window.supabase.createClient(window.SUPABASE_CONFIG.url, window.SUPABASE_CONFIG.anonKey) : null;
 
@@ -689,10 +770,12 @@ function render(){
   setText('bankBalance', fmt(bank));
   setText('liteBalance', fmt(lite));
   setText('cashBalance', fmt(cash)); // Shows Cash balance
-  setText('personalSpent', fmt(z.expense));
-  setText('owedTotal', fmt(z.owed));
-  setText('totalDebited', fmt(z.debit));
-  setText('incomeTotal', fmt(z.income + z.returned));
+  renderMoneyPlan(bank + lite + cash);
+  const month = today().slice(0,7);
+  setText('monthDebit', fmt(netDebits(monthTransactions(month))));
+  setText('monthReceived', fmt(monthTransactions(month)
+    .filter(t => t.type === 'income' || t.type === 'repayment')
+    .reduce((sum, t) => sum + num(t.amount), 0)));
 
   const ps = people();
 
@@ -704,18 +787,7 @@ function render(){
       '<b class="green-t">' + fmt(p.owed) + '</b></div>';
   }).join('') || '<div class="empty">No outstanding amounts yet.</div>');
 
-  const recentTripNames = tripNamesByTransaction();
-  const recent = data.tx.slice().sort(byDateDesc).slice(0,5);
-  setHTML('recentTx', recent.map(t => {
-    const isIn = (t.type === 'income' || t.type === 'repayment' || t.type === 'refund');
-    const sign = t.type === 'transfer' ? '' : (isIn ? '+' : '−');
-    const cls  = t.type === 'transfer' ? 'muted' : (isIn ? 'green-t' : 'red-t');
-
-    return '<div class="tx-row" data-act="view" data-id="' + esc(t.id) + '" title="View transaction details">' +
-      '<div class="grow"><div class="tx-name"><b>' + esc(t.title || txLabel(t)) + '</b>' + tripBadge(recentTripNames.get(t.id)) + '</div>' +
-      '<div class="small muted">' + esc(formatDate(t.date)) + ' · ' + esc(txSubtitle(t)) + '</div></div>' +
-      '<b class="' + cls + '">' + sign + fmt(t.amount) + '</b></div>';
-  }).join('') || '<div class="empty">No transactions yet. Add your first entry.</div>');
+  renderMoneyReview();
 
   renderDashboardCategories();
   categoryHTML('anCategories');
@@ -779,7 +851,7 @@ function renderDashboardCategories(){
 }
 
 function categoryHTML(id, month = null){
-  const m = {};
+  const m = Object.create(null);
   data.tx.forEach(t => {
     if(month && String(t.date).slice(0, 7) !== month) return;
     if(t.type === 'refund'){ applyRefundToCategories(m, t); return; }
@@ -807,9 +879,10 @@ function categoryHTML(id, month = null){
   const sum = entries.reduce((s,x) => s + x[1], 0);
 
   setHTML(id, entries.map(([k,v]) =>
-    '<div style="margin:12px 0" class="cat-clickable" data-act="filter-category" data-targetcat="' + esc(k) + '" data-month="' + esc(month || '') + '" title="Click to view transactions">' +
+    '<button type="button" class="cat-clickable category-link" data-act="filter-category" data-targetcat="' + esc(k) + '" data-month="' + esc(month || '') +
+    '" aria-pressed="' + (id === 'categoryBreakdown' && reviewCategory === k) + '" title="Filter transactions">' +
     '<div class="section-title"><span>' + esc(k) + '</span><b>' + fmt(v) + '</b></div>' +
-    '<div class="bar"><span style="width:' + (sum ? Math.max(0, v/sum*100) : 0) + '%"></span></div></div>'
+    '<div class="bar"><span style="width:' + (sum ? Math.max(0, v/sum*100) : 0) + '%"></span></div></button>'
   ).join('') || '<div class="empty">' + (month ? 'No personal spending recorded for ' + esc(monthLabel(month)) + '.' : 'Your category insights will appear here.') + '</div>');
 }
 
@@ -828,14 +901,172 @@ function affectsDebits(t){
   return t.type === 'expense' || t.type === 'lent' || t.type === 'refund';
 }
 
+const EXPENSE_PRESETS = {
+  rent: {title:'PG rent', category:'PG rent', account:'bank'},
+  metro: {title:'Metro', category:'PG transport', account:'lite'},
+  groceries: {title:'Groceries', category:'PG food', account:'lite'},
+  laundry: {title:'Laundry', category:'Laundry', account:'cash'}
+};
+
+function pgCategory(t){
+  if(['PG rent','PG food','PG transport','Laundry'].includes(t.category)) return t.category;
+  const title = (t.title || '').trim();
+  if(/\b(?:pg rent|room rent|rent)\b/i.test(title)) return 'PG rent';
+  if(/\blaundry\b/i.test(title)) return 'Laundry';
+  if(/\b(?:groceries|mess food)\b/i.test(title)) return 'PG food';
+  if(/\bmetro\b/i.test(title)) return 'PG transport';
+  return '';
+}
+
+function renderMoneyPlan(balanceTotal){
+  const plan = data.spendingPlan;
+  const reserve = plan ? num(plan.rent) + num(plan.bills) + num(plan.trip) : 0;
+  const available = Math.max(0, (Math.round(balanceTotal * 100) - cents(reserve)) / 100);
+  const date = today();
+  const days = plan ? Math.max(0, (Date.parse(plan.due) - Date.parse(date)) / 86400000) : 0;
+  setText('safeAmount', plan ? fmt(available) : '—');
+  setText('safeDetails', !plan ? 'Set aside rent, bills and trip money to see your daily allowance.' :
+    fmt(reserve) + ' reserved · ' + (days > 0 ? fmt(Math.floor(available / days * 100) / 100) + ' per day until ' + formatDate(plan.due) :
+      'Rent date ' + formatDate(plan.due) + ' reached. Update your plan for the next cycle.'));
+
+  const month = date.slice(0,7);
+  const tripNames = tripNamesByTransaction();
+  const pgTotals = new Map([['PG rent',0],['PG food',0],['Laundry',0],['PG transport',0]]);
+  for(const t of monthTransactions(month)){
+    if(tripNames.has(t.id)) continue;
+    const category = pgCategory(t);
+    if(category) pgTotals.set(category, pgTotals.get(category) + cents(personalExpenseAmount(t)));
+  }
+  const rentPaid = pgTotals.get('PG rent') > 0;
+  setHTML('pgSummary', [...pgTotals].map(([category, amount]) =>
+    '<div class="pg-line"><span>' + esc(category) + (category === 'PG rent' && rentPaid ? ' · Payment recorded' : '') +
+    '</span><b>' + fmt(amount/100) + '</b></div>').join(''));
+}
+
+function openSpendingPlan(){
+  const fields = document.getElementById('spendingPlan').elements;
+  const plan = data.spendingPlan || {};
+  for(const name of ['rent','bills','trip']) fields[name].value = plan[name] ?? '';
+  fields.due.value = formatDate(plan.due);
+  fields.due.setCustomValidity('');
+  document.getElementById('planDialog').showModal();
+}
+
+document.getElementById('spendingPlan').addEventListener('submit', event => {
+  event.preventDefault();
+  const fields = event.currentTarget.elements;
+  const due = parseDisplayDate(fields.due.value);
+  if(!due || due < today()){
+    fields.due.setCustomValidity('Enter today or a future date in DD-MM-YY format.');
+    fields.due.reportValidity();
+    return;
+  }
+  data.spendingPlan = {due, rent:num(fields.rent.value), bills:num(fields.bills.value), trip:num(fields.trip.value)};
+  save();
+  document.getElementById('planDialog').close();
+  render();
+});
+document.querySelector('#spendingPlan [name=due]').addEventListener('input', event => event.target.setCustomValidity(''));
+
+function repeatRent(){
+  const date = new Date();
+  date.setDate(1);
+  date.setMonth(date.getMonth() - 1);
+  const lastMonth = date.getFullYear() + '-' + String(date.getMonth()+1).padStart(2,'0');
+  const trips = tripNamesByTransaction();
+  const lastRent = monthTransactions(lastMonth).filter(t => t.type === 'expense' && pgCategory(t) === 'PG rent' && !trips.has(t.id))
+    .sort(byDateDesc)[0];
+  if(!lastRent){
+    alert('There is no PG rent payment recorded for ' + monthLabel(lastMonth) + '.');
+    return;
+  }
+  openModal('expense', '', {...EXPENSE_PRESETS.rent, amount:personalExpenseAmount(lastRent), account:lastRent.account, date:today()});
+}
+
+function applyExpensePreset(key){
+  if(!Object.hasOwn(EXPENSE_PRESETS,key)) return;
+  const form = document.getElementById('entryForm');
+  if(!document.getElementById('modal').classList.contains('show')) openModal('expense');
+  const preset = {...EXPENSE_PRESETS[key], ...data.expensePresets?.[key]};
+  form.dataset.preset = key;
+  form.elements.title.value = preset.title;
+  form.elements.category.value = preset.category;
+  form.elements.account.value = preset.account;
+  form.elements.category.dispatchEvent(new Event('change'));
+  form.elements.amount.focus();
+}
+
+function rememberExpensePreset(form, fields){
+  const key = form.dataset.preset;
+  if(Object.hasOwn(EXPENSE_PRESETS,key)){
+    (data.expensePresets ||= {})[key] = {category:fields.category,account:fields.account};
+  }
+}
+
+function monthTransactions(month){
+  return data.tx.filter(t => String(t.date).slice(0,7) === month);
+}
+
+function netDebits(transactions){
+  return transactions.filter(affectsDebits)
+    .reduce((sum, t) => sum + (t.type === 'refund' ? -cents(t.amount) : cents(t.amount)), 0) / 100;
+}
+
+function matchesCategory(t, category){
+  return !category || (t.category || 'Uncategorised') === category ||
+    t.chargeCategory === category || t.splits?.some(split => split.category === category);
+}
+
+function renderMoneyReview(){
+  const month = selectedChartMonth;
+  const names = tripNamesByTransaction();
+  const list = (month ? monthTransactions(month).filter(t => affectsDebits(t) && matchesCategory(t, reviewCategory)) :
+    data.tx.slice()).sort(byDateDesc);
+  const rows = month ? list.slice(0, 20) : list.slice(0, 5);
+  setText('reviewTitle', month ? 'Transactions' : 'Recent activity');
+  const period = document.getElementById('reviewPeriod');
+  period.hidden = !month;
+  period.textContent = month ? [monthLabel(month), reviewCategory, 'Net debits'].filter(Boolean).join(' · ') : '';
+  const rowHTML = rows.map(t => {
+    const incoming = ['income','repayment','refund'].includes(t.type);
+    const amount = (t.type === 'transfer' ? '' : incoming ? '+' : '−') + fmt(t.amount);
+    const style = incoming ? 'green-t' : '';
+    const date = esc(formatDate(t.date));
+    const title = esc(t.title || txLabel(t)) + tripBadge(names.get(t.id));
+    const category = esc(t.category || txLabel(t)) + (t.type === 'refund' ? ' <span class="filter-chip">Refund</span>' : '');
+    const account = esc(accountName(t.account) || (t.type === 'transfer' ? accountName(t.from) + ' → ' + accountName(t.to) : ''));
+    const action = 'data-act="view" data-id="' + esc(t.id) + '"';
+    return {
+      table: '<tr class="review-row" ' + action + '><td>' + date + '</td><td><button type="button" class="review-link" ' + action + '>' + title +
+        '</button></td><td>' + category + '</td><td>' + account + '</td><td class="' + style + '"><b>' + amount + '</b></td></tr>',
+      phone: '<button type="button" class="tx-row" ' + action + '><span class="grow"><span class="tx-name"><b>' + title +
+        '</b></span><span class="small muted">' + date + ' · ' + account + '</span></span><b class="' + style + '">' + amount + '</b></button>'
+    };
+  });
+  setHTML('recentTx', rows.length ? '<div class="tablewrap review-table"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Payment method</th><th>Amount</th></tr></thead><tbody>' +
+    rowHTML.map(row => row.table).join('') + '</tbody></table></div><div class="review-list">' + rowHTML.map(row => row.phone).join('') + '</div>' +
+    (list.length > rows.length && month ? '<p class="small muted">Showing ' + rows.length + ' of ' + list.length + ' transactions</p>' : '') :
+    '<div class="empty">No transactions for this selection.</div>');
+}
+
+function openReviewTransactions(month = selectedChartMonth){
+  currentCategoryFilter = reviewCategory || null;
+  document.getElementById('txSearch').value = '';
+  document.getElementById('txAccount').value = '';
+  document.getElementById('txType').value = month ? 'debit' : '';
+  const [year, monthNumber] = (month || '').split('-').map(Number);
+  document.getElementById('txFrom').value = month ? formatDate(month + '-01') : '';
+  document.getElementById('txTo').value = month ? formatDate(month + '-' + new Date(year, monthNumber, 0).getDate()) : '';
+  goto('transactions');
+}
+
 function chart(){
   const months = [];
   const now = new Date();
   for(let i = 5; i >= 0; i--){
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const key = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
-    const spent = data.tx.filter(t => String(t.date).slice(0, 7) === key && affectsDebits(t))
-                          .reduce((sum, t) => sum + (t.type === 'refund' ? -num(t.amount) : num(t.amount)), 0);
+    const spent = netDebits(monthTransactions(key));
     months.push({key: key, label: d.toLocaleString('en', {month:'short'}), spent: spent});
   }
   const max = Math.max(1, ...months.map(m => m.spent));
@@ -887,13 +1118,7 @@ function filteredTx(tripNames = tripNamesByTransaction()){
     if(from && String(t.date) < from) return false;
     if(to   && String(t.date) > to)   return false;
 
-    if(currentCategoryFilter) {
-      const cats = [];
-      if(t.category) cats.push(t.category);
-      if(t.chargeCategory) cats.push(t.chargeCategory);
-      if(t.splits) t.splits.forEach(s => cats.push(s.category));
-      if(!cats.includes(currentCategoryFilter)) return false;
-    }
+    if(!matchesCategory(t, currentCategoryFilter)) return false;
 
     return true;
   }).sort(byDateDesc);
@@ -1288,9 +1513,11 @@ function openModal(type, person, tx, tripId = ""){
   person = person || '';
   tx = tx || null;
   const isEdit = !!tx && !!tx.id;
-  const formCategories = tripId ? [...new Set([...TRIP_CATEGORIES, ...MAIN_CATEGORIES, tx?.category, tx?.chargeCategory].filter(Boolean))] : CATEGORIES;
+  const canChooseTrip = type === 'expense' && !isEdit && !tripId && (data.trips || []).length > 0;
+  const formCategories = tripId || canChooseTrip ? [...new Set([...TRIP_CATEGORIES, ...CATEGORIES, tx?.category, tx?.chargeCategory].filter(Boolean))] : CATEGORIES;
   const f = document.getElementById('formFields');
   const formEl = document.getElementById('entryForm');
+  delete formEl.dataset.preset;
   let title = '', html = '', hint = '';
 
   if(type === 'expense'){
@@ -1299,8 +1526,13 @@ function openModal(type, person, tx, tripId = ""){
     const pname = (tx && tx.category === 'Owe People') ? (tx.person || '') : '';
 
     html =
-      field('What was this payment for?', inputHTML('title', tx ? tx.title : '', {placeholder:'e.g. Tickets'})) +
-      '<div class="field"><label id="expenseAmountLabel">Amount (₹)</label>' + inputHTML('amount', tx ? tx.amount : '', {type:'number', min:'0.01', step:'0.01'}) + '</div>' +
+      (!isEdit && !tripId ? '<div class="field full"><div class="preset-bar">' +
+        Object.entries(EXPENSE_PRESETS).map(([key,preset]) => '<button type="button" class="btn" data-preset="' + key + '">' + esc(preset.title) + '</button>').join('') + '</div></div>' : '') +
+      '<div class="field full"><label id="expenseAmountLabel" for="expenseAmount">Amount (₹)</label><input id="expenseAmount" name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required value="' + esc(tx?.amount ?? '') + '"></div>' +
+      '<div class="field full"><label>Paid from</label><div class="account-picker">' +
+        [['cash','Cash'],['lite','BHIM'],['bank','Bank']].map(([value,label]) =>
+          '<label><input type="radio" name="account" value="' + value + '"' + (value === (tx?.account || 'bank') ? ' checked' : '') + '>' + label + '</label>').join('') + '</div></div>' +
+      field('What was this payment for?', inputHTML('title', tx ? tx.title : '', {placeholder:'e.g. Tickets'}), true) +
 
       '<div class="field full" id="catSplitToggleWrap" style="margin-top:10px">' +
         '<label style="display:flex;align-items:center;gap:8px;cursor:pointer">' +
@@ -1339,7 +1571,7 @@ function openModal(type, person, tx, tripId = ""){
         '<div style="margin-top:12px;font-weight:600;color:var(--green)" id="myShareDisplay">Your personal share: ₹0</div>' +
       '</div>' +
 
-      field('Paid from', selectHTML('account', ACCOUNTS, tx ? tx.account : 'bank')) +
+      (canChooseTrip ? field('Trip (optional)', selectHTML('tripChoice', [{v:'',l:'None'}, ...data.trips.map(t => ({v:t.id,l:t.name}))], '', false)) : '') +
       field('Date', inputHTML('date', tx ? tx.date : today(), {type:'date'})) +
       field('Expected return date (optional)', inputHTML('due', tx ? tx.due : '', {type:'date', required:false})) +
       field('Purpose details / notes', textareaHTML('notes', tx ? tx.notes : '', 'Notes'), true);
@@ -1432,7 +1664,7 @@ function openModal(type, person, tx, tripId = ""){
 
   if(type === 'expense') {
     setupSplitLogic(tx);
-    setupCategorySplitLogic(tx, tripId ? formCategories : MAIN_CATEGORIES);
+    setupCategorySplitLogic(tx, tripId || canChooseTrip ? formCategories.filter(c => MAIN_CATEGORIES.includes(c) || TRIP_CATEGORIES.includes(c)) : MAIN_CATEGORIES);
     setupOwe();
   }
   if(type === 'refund')   setupRefundCharge();
@@ -1440,6 +1672,7 @@ function openModal(type, person, tx, tripId = ""){
   if(type === 'lent' || type === 'repayment') setupPersonSelect();
 
   document.getElementById('modal').classList.add('show');
+  if(type === 'expense' && !isEdit) formEl.elements.amount.focus();
 }
 
 function setupRefundCharge(){
@@ -1747,9 +1980,9 @@ function onSubmit(e){
   e.preventDefault();
   const form = e.target;
   const type = form.dataset.type;
-  const trip = (data.trips || []).find(t => t.id === form.dataset.tripId);
   const o = {};
   new FormData(form).forEach((v,k) => { o[k] = typeof v === 'string' ? v : ''; });
+  const trip = (data.trips || []).find(t => t.id === (form.dataset.tripId || o.tripChoice));
 
   const editId = o.editId || '';
   const oldTx = editId ? data.tx.find(x => x.id === editId) : null;
@@ -1885,6 +2118,7 @@ function onSubmit(e){
     }
 
     if(trip && !oldTx) trip.transactions.push(combined.id);
+    rememberExpensePreset(form, o);
     save();
     closeModal();
     document.getElementById('txSearch').value = '';
@@ -1894,6 +2128,7 @@ function onSubmit(e){
     document.getElementById('txTo').value = '';
     render();
     goto(trip ? 'trips' : 'dashboard');
+    if(trip) selectTrip(trip.id);
     if(trip && !oldTx) showTripSave(combined, trip);
     return;
   }
@@ -1983,6 +2218,7 @@ function onSubmit(e){
   if(t.type === 'lent' || t.type === 'repayment') selectedPerson = t.person;
 
   if(trip && !oldTx && ['expense','lent','repayment','refund'].includes(t.type)) trip.transactions.push(t.id);
+  if(type === 'expense') rememberExpensePreset(form, o);
   save();
   closeModal();
 
@@ -1998,6 +2234,7 @@ function onSubmit(e){
 
   if(trip){
     goto('trips');
+    selectTrip(trip.id);
     if(!oldTx && trip.transactions.includes(t.id)) showTripSave(t, trip);
   }
   else if(t.type === 'lent' || t.type === 'repayment') goto('people');
@@ -2054,7 +2291,8 @@ function recordRefundFromExpense(id){
 }
 
 const PAGE_TITLES = {
-  dashboard:'Your money, clearly.',
+  dashboard: 'Dashboard',
+  settings: 'Settings',
   transactions:'Transaction history',
   people:'People who owe you',
   accounts:'Your accounts',
@@ -2119,6 +2357,12 @@ function renderTrips(){
   if(trips.some(t => t.id === selected)) select.value = selected;
   select.hidden = !trips.length;
   const trip = trips.find(t => t.id === select.value);
+  const costs = new Map(data.tx.map(t => [t.id, cents(personalExpenseAmount(t))]));
+  setHTML('tripCards', trips.map(item => {
+    const cost = [...new Set(item.transactions || [])].reduce((sum,id) => sum + (costs.get(id) || 0), 0);
+    return '<button type="button" class="trip-card" data-trip-card="' + esc(item.id) + '" aria-pressed="' +
+      (item.id === trip?.id) + '"><strong>' + esc(item.name) + '</strong><b>' + fmt(cost/100) + '</b></button>';
+  }).join(''));
   const panel = document.getElementById('trip-details');
   if(!trip){ panel.textContent = 'Create a trip to group your expenses.'; return; }
 
@@ -2133,18 +2377,17 @@ function renderTrips(){
   const settlements = Array.from(tripSettlements(trip).values());
   const due = settlements.reduce((sum,p) => sum + Math.max(0,p.owed-p.repaid),0);
   let paid = 0, cost = 0, repaid = 0;
-  const categories = new Map();
+  const categories = Object.create(null);
   for(const t of linked){
     const personal = personalExpenseAmount(t);
     cost += cents(personal);
     if(t.type === 'expense' || t.type === 'lent') paid += cents(t.amount);
     if(t.type === 'repayment') repaid += cents(t.amount);
-    if(t.type !== 'expense' && t.type !== 'refund') continue;
-    const splits = t.type === 'expense' && t.splits?.length ? t.splits : [
-      {category:t.category || 'Other', amount:personal}
-    ];
+    if(t.type === 'refund'){ applyRefundToCategories(categories, t); continue; }
+    if(t.type !== 'expense') continue;
+    const splits = t.splits?.length ? t.splits : [{category:t.category || 'Other', amount:personal}];
     for(const {category, amount} of splits)
-      categories.set(category, (categories.get(category) || 0) + cents(amount));
+      categories[category] = (categories[category] || 0) + num(amount);
   }
   const rows = (items, action) => items.map(t => `<div class="tx-row">
     <div style="flex:1"><strong>${esc(t.type === 'expense' && t.title ? t.title : txLabel(t))}</strong><div class="muted small">${esc(formatDate(t.date))} · ${esc(t.type)} · ${fmt(t.amount)}</div></div>
@@ -2166,16 +2409,21 @@ function renderTrips(){
     ${settlements.map(p => `<div class="tx-row"><div class="grow"><strong>${esc(p.name)}</strong><div class="muted small">${fmt(p.repaid/100)} received · ${fmt(Math.max(0,p.owed-p.repaid)/100)} due back</div></div>
     ${p.owed > p.repaid ? `<button type="button" class="btn" data-trip-repay="${esc(p.name)}">Record repayment</button>` : ''}</div>`).join('') || '<p class="muted">Split a trip expense to track repayments here.</p>'}
     <h2>Your cost by category</h2>
-    ${Array.from(categories, ([name,value]) => `<div>${esc(name)} · ${fmt(value/100)}</div>`).join('') || '<p class="muted">Assign an expense to see the breakdown.</p>'}
+    ${Object.entries(categories).map(([name,value]) => `<div>${esc(name)} · ${fmt(value)}</div>`).join('') || '<p class="muted">Assign an expense to see the breakdown.</p>'}
     <h2 id="linked-trip-transactions" tabindex="-1">Trip transactions (${linked.length})</h2>
     <button class="btn" type="button" data-trip-expense>Add trip expense</button>
     ${rows(linked,'remove')}
     <h2>Suggested from your trip dates</h2>${rows(suggested,'add')}
     <details><summary>Find expenses or repayments outside the trip dates</summary>${rows(other,'add')}</details>`;
 }
-document.getElementById('trip-select').addEventListener('change', () => {
+function selectTrip(id){
+  document.getElementById('trip-select').value = id;
   setHTML('trip-save-status', '');
   renderTrips();
+}
+document.getElementById('tripCards').addEventListener('click', event => {
+  const button = event.target.closest('[data-trip-card]');
+  if(button) selectTrip(button.dataset.tripCard);
 });
 document.getElementById('trip-create').addEventListener('submit', event => {
   event.preventDefault();
@@ -2195,8 +2443,7 @@ document.getElementById('trip-create').addEventListener('submit', event => {
   form.reset();
   document.getElementById('trip-error').textContent = '';
   renderTrips();
-  document.getElementById('trip-select').value = trip.id;
-  renderTrips();
+  selectTrip(trip.id);
 });
 document.getElementById('trip-details').addEventListener('submit', event => {
   if(!event.target.matches('[data-trip-budget]')) return;
@@ -2229,7 +2476,7 @@ function goto(id){
   if(id !== 'transactions') currentCategoryFilter = null;
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === id));
   document.querySelectorAll('.nav').forEach(n => n.classList.toggle('active', n.dataset.page === id));
-  setText('pageTitle', PAGE_TITLES[id] || '');
+  setText('pageTitle', id === 'dashboard' && matchMedia('(max-width:720px)').matches ? 'Money' : PAGE_TITLES[id] || '');
   if(id === 'analytics') renderTripAnalytics();
   if(id === 'transactions') renderTxTable();
 }
@@ -2240,11 +2487,12 @@ document.getElementById('clearCatFilter').onclick = () => {
 };
 
 document.addEventListener('click', e => {
+  const preset = e.target.closest('[data-preset]');
+  if(preset){ applyExpensePreset(preset.dataset.preset); return; }
   const tripLink = e.target.closest('[data-view-trip]');
   if(tripLink){
     goto('trips');
-    document.getElementById('trip-select').value = tripLink.dataset.viewTrip;
-    renderTrips();
+    selectTrip(tripLink.dataset.viewTrip);
     const heading = document.getElementById('linked-trip-transactions');
     if(heading){
       heading.focus({preventScroll:true});
@@ -2255,7 +2503,11 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-open],[data-goto],[data-act],[data-filter],[data-page]');
   if(!el) return;
 
-  if(el.dataset.open){ openModal(el.dataset.open); return; }
+  if(el.dataset.open){
+    document.querySelector('.add-menu').open = false;
+    openModal(el.dataset.open);
+    return;
+  }
   if(el.dataset.goto){ goto(el.dataset.goto); return; }
 
   if(el.dataset.page) {
@@ -2275,29 +2527,34 @@ document.addEventListener('click', e => {
     return;
   }
 
-  if (el.dataset.act === 'filter-month' || el.dataset.act === 'clear-month') {
-    selectedChartMonth = el.dataset.act === 'clear-month' || selectedChartMonth === el.dataset.month ? null : el.dataset.month;
+  if (['filter-month','clear-month','select-current-month'].includes(el.dataset.act)) {
+    const month = el.dataset.act === 'select-current-month' ? today().slice(0,7) : el.dataset.month;
+    selectedChartMonth = el.dataset.act === 'clear-month' || (el.dataset.act === 'filter-month' && selectedChartMonth === month) ? null : month;
+    reviewCategory = '';
     renderDashboardCategories();
+    renderMoneyReview();
     chart();
+    if(el.dataset.act === 'select-current-month') document.getElementById('moneyReview').scrollIntoView({block:'nearest'});
     return;
   }
 
-  if (el.dataset.act === 'filter-category') {
-    currentCategoryFilter = el.dataset.targetcat;
-    goto('transactions');
-    document.getElementById('txSearch').value = '';
-    document.getElementById('txAccount').value = '';
-    const month = el.dataset.month || '';
-    document.getElementById('txType').value = month ? 'debit' : '';
-    const [year, monthNumber] = month.split('-').map(Number);
-    document.getElementById('txFrom').value = month ? formatDate(month + '-01') : '';
-    document.getElementById('txTo').value = month ? formatDate(month + '-' + new Date(year, monthNumber, 0).getDate()) : '';
-    renderTxTable();
+  if(el.dataset.act === 'review-all'){ openReviewTransactions(); return; }
+  if(el.dataset.act === 'filter-category'){
+    reviewCategory = reviewCategory === el.dataset.targetcat ? '' : el.dataset.targetcat;
+    const fromAnalytics = Boolean(el.closest('#analytics'));
+    if(!selectedChartMonth || fromAnalytics){ openReviewTransactions(fromAnalytics ? null : selectedChartMonth); return; }
+    renderDashboardCategories();
+    renderMoneyReview();
+    document.querySelector('#categoryBreakdown [aria-pressed="true"]')?.focus({preventScroll:true});
+    document.getElementById('moneyReview').scrollIntoView({block:'nearest'});
     return;
   }
 
   const act = el.dataset.act;
 
+  if(act === 'edit-plan'){ openSpendingPlan(); return; }
+  if(act === 'close-plan'){ document.getElementById('planDialog').close(); return; }
+  if(act === 'repeat-rent'){ repeatRent(); return; }
   if(act === 'cloud-sync'){ openPairing(); return; }
   if(act === 'view'){ openReceipt(el.dataset.id); return; }
   if(act === 'close-receipt'){ closeReceipt(); return; }
@@ -2383,6 +2640,7 @@ document.getElementById('exportBtn').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 
+goto('dashboard');
 render();
 initCloud();
 </script></body></html>
